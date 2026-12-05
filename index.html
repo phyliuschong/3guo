@@ -66,7 +66,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.17';
+const GAME_VERSION = '0.18';
 let pendingUpdate = null;
 const SPEED = Math.max(0.1, Math.min(20, parseFloat(qs.get('speed')) || 1));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -213,12 +213,18 @@ async function restoreSession() {
 }
 
 const TALENTS = [
-  { id: 'jiang', name: '将', desc: l => `生命上限 +${l * 10}%` },
-  { id: 'bing', name: '兵', desc: l => `伤害 +${l * 6}%` },
-  { id: 'mou', name: '谋', desc: l => `经验 +${l * 6}%，每局重抽 ${l} 次` },
-  { id: 'liang', name: '粮', desc: l => `拾取范围 +${l * 12}%，每秒回血 +${(l * 0.2).toFixed(1)}` },
+  { id: 'jiang', name: '将', desc: l => `生命上限 +${Math.round(TEFF(l) * 10)}%` },
+  { id: 'bing', name: '兵', desc: l => `伤害 +${Math.round(TEFF(l) * 6)}%` },
+  { id: 'mou', name: '谋', desc: l => `经验 +${Math.round(TEFF(l) * 6)}%，每局重抽 ${Math.floor(TEFF(l))} 次` },
+  { id: 'liang', name: '粮', desc: l => `拾取范围 +${Math.round(TEFF(l) * 12)}%，每秒回血 +${(TEFF(l) * 0.2).toFixed(1)}` },
 ];
-const TCOST = [60, 150, 300];
+// 天赋 10 级：前 3 级每级全额，第 4 级起每级效果减半、价格越来越高
+const TCOST = [60, 150, 300, 500, 800, 1200, 1700, 2300, 3000, 4000], TMAX = 10;
+const TEFF = l => l <= 3 ? l : 3 + (l - 3) * 0.5;
+function talentEff() { const o = {}; for (const k in save.talents) o[k] = TEFF(save.talents[k]); return o; }
+// 装备强化：+1 到 +15，每级主属性 +5%，花军功
+const ENH_MAX = 15;
+function enhCost(it) { return Math.round(40 * ((it.lv || 0) + 1) * (1 + it.r * 0.5)); }
 
 // ====================== 数据 ======================
 const HEROES = {
@@ -316,7 +322,7 @@ function equippedSets() {
   return c;
 }
 function itemStats(it) {
-  const t = ITEMS[it.t], m = RARITY[it.r].m, o = {};
+  const t = ITEMS[it.t], m = RARITY[it.r].m * (1 + 0.05 * (it.lv || 0)), o = {};
   for (const k in t.stats) o[k] = k === 'armor' ? Math.max(1, Math.round(t.stats[k] * m)) : t.stats[k] * m;
   return o;
 }
@@ -335,7 +341,7 @@ function rollItem(src) {
   let r = roll(); if (ETYPES[src].boss) r = Math.max(r, roll(), 1);
   return { t: pick(ids), r };
 }
-function salvageValue(it) { return 10 * (it.r + 1) * (it.r + 1); }
+function salvageValue(it) { let v = 10 * (it.r + 1) * (it.r + 1); for (let i = 0; i < (it.lv || 0); i++) v += Math.round(enhCost({ r: it.r, lv: i }) * 0.5); return v; }
 
 // ---------- 武将科技树 ----------
 const TECH = {
@@ -764,7 +770,7 @@ pauseBtn.addEventListener('click', () => togglePause());
 let G = null, S = null;
 function newRun(heroId, stageId) {
   const hero = HEROES[heroId], stage = STAGES[stageId] || STAGES.huangjin;
-  const t = save.talents;
+  const t = talentEff();
   const mods = buildMods(), tech = Object.assign({}, save.heroes[heroId].tech);
   const maxHp = Math.round(hero.hp * (1 + t.jiang * 0.1 + mods.hp));
   G = { mods, tech, loot: [], relicT: 3, stage, lanes: [], stampT: 0, stampTick: 0, hitstop: 0,
@@ -772,7 +778,7 @@ function newRun(heroId, stageId) {
     p: { x: 0, y: 0, r: 14, hp: maxHp, maxHp, fx: 1, fy: 0, iframes: 0, lvl: 1, xp: 0, morale: 0 },
     weapons: [{ id: hero.weapon, lvl: 1, t: 0.3, evo: false }], passives: {}, strats: [],
     enemies: [], shots: [], eshots: [], zones: [], strikes: [], gems: [], fx: [], followers: [],
-    stars: 0, pendingLv: 0, rerolls: t.mou, spawnT: 0, flags: {}, banner: null,
+    stars: 0, pendingLv: 0, rerolls: Math.floor(t.mou), spawnT: 0, flags: {}, banner: null,
     windT: 0, windDir: { x: 1, y: 0 }, dash: null, fearT: 0, kongCd: 0, stormT: 0, stormTick: 0,
     recruited: [], boss: null, shake: 0,
   };
@@ -789,7 +795,7 @@ function newRun(heroId, stageId) {
   sfx('boss');
 }
 function computeStats() {
-  const p = G.passives, t = save.talents, h = G.hero;
+  const p = G.passives, t = talentEff(), h = G.hero;
   return {
     dmg: (1 + t.bing * 0.06 + G.mods.dmg) * (G.windT > 0 ? 1.3 : 1) * (G.xlT > 0 ? 1.3 : 1) * (h.id === 'zhangfei' && G.p.hp < G.p.maxHp * 0.5 ? 1.25 + 0.15 * T('f_jiu') : 1) * (h.id === 'lvbu' ? 1 + (0.6 + 0.2 * T('l_kuang')) * Math.max(0, 1 - G.p.hp / G.p.maxHp) : 1),
     cd: h.cdMul * (1 - 0.06 * (p.guwu || 0)) * (1 + G.mods.cd) * (G.fjT > 0 ? 0.5 : 1),
@@ -1852,8 +1858,8 @@ function showCamp() {
   const tabs = [['talent', '天赋'], ['tech', '武将'], ['equip', '装备']].map(([k, n]) => `<button class="btn ${campTab === k ? '' : 'alt'}" style="margin:0;padding:8px;font-size:16px" data-act="ctab" data-id="${k}">${n}</button>`).join('');
   let body = '';
   if (campTab === 'talent') {
-    body = TALENTS.map(t => { const l = save.talents[t.id], c = TCOST[l]; return `<div class="card" style="cursor:default"><span class="icon">${t.name}</span><span style="flex:1"><span class="ct">${t.name}</span><span class="tag">${l}/3</span><div class="cd">${l ? t.desc(l) : '未修习'}${l < 3 ? `<br>下一级：${t.desc(l + 1)}` : ''}</div></span>
-    ${l < 3 ? `<button class="btn" style="width:auto;margin:0;padding:8px 10px;font-size:15px" data-act="talent" data-id="${t.id}" ${save.merit < c ? 'disabled' : ''}>${c} 功</button>` : ''}</div>`; }).join('');
+    body = TALENTS.map(t => { const l = save.talents[t.id], c = TCOST[l]; return `<div class="card" style="cursor:default"><span class="icon">${t.name}</span><span style="flex:1"><span class="ct">${t.name}</span><span class="tag">${l}/${TMAX}</span><div class="cd">${l ? t.desc(l) : '未修习'}${l < TMAX ? `<br>下一级：${t.desc(l + 1)}` : ''}</div></span>
+    ${l < TMAX ? `<button class="btn" style="width:auto;margin:0;padding:8px 10px;font-size:15px" data-act="talent" data-id="${t.id}" ${save.merit < c ? 'disabled' : ''}>${c} 功</button>` : ''}</div>`; }).join('');
     const codex = Object.keys(save.codex).map(k => `${ETYPES[k].name}×${save.codex[k]}`).join('、') || '尚无';
     body += `<div class="small">天赋对所有武将生效。名将录：${codex}</div>`;
   } else if (campTab === 'tech') {
@@ -1874,7 +1880,7 @@ function showCamp() {
   } else {
     body = Object.keys(SLOTS).map(sl => {
       const it = save.inv.find(x => x.id === save.equip[sl]);
-      return `<div class="stat"><span>${SLOTS[sl]}</span><span style="text-align:right">${it ? `<span style="color:${RARITY[it.r].c}">【${RARITY[it.r].n}】${ITEMS[it.t].name}</span><br><span style="font-size:12px">${itemDesc(it)}</span>` : '<span style="color:#9a8a6a">空</span>'}</span></div>`;
+      return `<div class="stat"><span>${SLOTS[sl]}</span><span style="text-align:right">${it ? `<span style="color:${RARITY[it.r].c}">【${RARITY[it.r].n}】${ITEMS[it.t].name}${it.lv ? ' +' + it.lv : ''}</span><br><span style="font-size:12px">${itemDesc(it)}</span>` : '<span style="color:#9a8a6a">空</span>'}</span></div>`;
     }).join('');
     const sc = equippedSets();
     body += Object.keys(SETS).filter(k => sc[k]).map(k => { const S0 = SETS[k], n = sc[k];
@@ -1883,8 +1889,8 @@ function showCamp() {
     body += `<div class="sub" style="margin:12px 0 4px">库房（${save.inv.length}/40）</div>`;
     body += list.length ? list.map(it => {
       const on = save.equip[ITEMS[it.t].slot] === it.id, R = RARITY[it.r];
-      return `<div class="card" style="cursor:default;margin:4px 0;padding:8px"><span class="icon" style="width:38px;height:38px;font-size:18px;border-color:${R.c};color:${R.c}">${ITEMS[it.t].ch}</span><span style="flex:1"><span class="ct" style="font-size:15px;color:${R.c}">【${R.n}】${ITEMS[it.t].name}</span><span class="tag">${SLOTS[ITEMS[it.t].slot]}</span><div class="cd">${itemDesc(it)}</div></span>
-        <span style="display:flex;flex-direction:column;gap:4px">${on ? `<button class="btn alt" style="width:auto;margin:0;padding:5px 8px;font-size:13px" data-act="unequip" data-id="${it.id}">卸下</button>` : `<button class="btn" style="width:auto;margin:0;padding:5px 8px;font-size:13px" data-act="equip" data-id="${it.id}">穿戴</button><button class="btn alt" style="width:auto;margin:0;padding:5px 8px;font-size:13px" data-act="salvage" data-id="${it.id}">分解 +${salvageValue(it)}</button>`}</span></div>`;
+      return `<div class="card" style="cursor:default;margin:4px 0;padding:8px"><span class="icon" style="width:38px;height:38px;font-size:18px;border-color:${R.c};color:${R.c}">${ITEMS[it.t].ch}</span><span style="flex:1"><span class="ct" style="font-size:15px;color:${R.c}">【${R.n}】${ITEMS[it.t].name}${it.lv ? ' +' + it.lv : ''}</span><span class="tag">${SLOTS[ITEMS[it.t].slot]}</span><div class="cd">${itemDesc(it)}</div></span>
+        <span style="display:flex;flex-direction:column;gap:4px">${(it.lv || 0) < ENH_MAX ? `<button class="btn" style="width:auto;margin:0;padding:5px 8px;font-size:13px" data-act="enh" data-id="${it.id}" ${save.merit < enhCost(it) ? 'disabled' : ''}>强化 ${enhCost(it)}</button>` : '<span class="tag">已满 +15</span>'}${on ? `<button class="btn alt" style="width:auto;margin:0;padding:5px 8px;font-size:13px" data-act="unequip" data-id="${it.id}">卸下</button>` : `<button class="btn" style="width:auto;margin:0;padding:5px 8px;font-size:13px" data-act="equip" data-id="${it.id}">穿戴</button><button class="btn alt" style="width:auto;margin:0;padding:5px 8px;font-size:13px" data-act="salvage" data-id="${it.id}">分解 +${salvageValue(it)}</button>`}</span></div>`;
     }).join('') : '<div class="small">还没有装备。主线战役的精英和 Boss 会掉装备，Boss 掉落的品质更高。兵刃、头盔、甲胄、战靴可以凑成套装：太平道（黄巾之乱）、西凉（汜水关、虎牢关的华雄）、飞将（虎牢关的吕布）。</div>';
   }
   ov.innerHTML = `<div class="panel"><h2>营帐</h2><div class="sub">军功：<b>${save.merit}</b></div><div class="row" style="margin-bottom:10px">${tabs}</div>${body}
@@ -1906,7 +1912,7 @@ ov.addEventListener('click', e => {
   else if (act === 'auth') { authTab = 'login'; showAuth(); }
   else if (act === 'atab') { authTab = b.dataset.id; showAuth(); }
   else if (act === 'logout') { b.disabled = true; signOut().then(showTitle); }
-  else if (act === 'talent') { const id = b.dataset.id, l = save.talents[id]; if (l < 3 && save.merit >= TCOST[l]) { save.merit -= TCOST[l]; save.talents[id]++; store(); } showCamp(); }
+  else if (act === 'talent') { const id = b.dataset.id, l = save.talents[id]; if (l < TMAX && save.merit >= TCOST[l]) { save.merit -= TCOST[l]; save.talents[id]++; store(); } showCamp(); }
   else if (act === 'card') { applyCard(G.cards[+b.dataset.i]); afterChoice(); }
   else if (act === 'ctab') { campTab = b.dataset.id; showCamp(); }
   else if (act === 'chero') { campHero = b.dataset.id; showCamp(); }
@@ -1914,6 +1920,7 @@ ov.addEventListener('click', e => {
   else if (act === 'techreset') { const h = save.heroes[campHero]; for (const k in h.tech) h.pts += h.tech[k]; h.tech = {}; store(); showCamp(); }
   else if (act === 'equip') { const it = save.inv.find(x => x.id === +b.dataset.id); if (it) { save.equip[ITEMS[it.t].slot] = it.id; store(); } showCamp(); }
   else if (act === 'unequip') { const it = save.inv.find(x => x.id === +b.dataset.id); if (it) { save.equip[ITEMS[it.t].slot] = null; store(); } showCamp(); }
+  else if (act === 'enh') { const it = save.inv.find(x => x.id === +b.dataset.id); if (it && (it.lv || 0) < ENH_MAX && save.merit >= enhCost(it)) { save.merit -= enhCost(it); it.lv = (it.lv || 0) + 1; sfx('level'); store(); } showCamp(); }
   else if (act === 'salvage') { const i = save.inv.findIndex(x => x.id === +b.dataset.id); if (i >= 0) { save.merit += salvageValue(save.inv[i]); save.inv.splice(i, 1); store(); } showCamp(); }
   else if (act === 'reroll') { G.rerolls--; showLevelUp(); }
   else if (act === 'recruitYes') { const id = G.recruitCand; G.followers.push({ id, x: G.p.x, y: G.p.y, t: 1 }); G.recruited.push(id); banner(`${FOLLOWERS[id].name} 加入亲兵`, FOLLOWERS[id].desc); afterRecruit(); }

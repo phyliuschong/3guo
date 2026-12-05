@@ -2,6 +2,9 @@
 <html lang="zh">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -63,6 +66,8 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
+const GAME_VERSION = '0.17';
+let pendingUpdate = null;
 const SPEED = Math.max(0.1, Math.min(20, parseFloat(qs.get('speed')) || 1));
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -1793,8 +1798,9 @@ function showAuth(msg, ok) {
   });
 }
 function showTitle() {
+  if (pendingUpdate) { location.replace(location.pathname + '?v=' + pendingUpdate); return; }
   G = null; pauseBtn.style.display = 'none'; skillBtn.style.display = 'none'; ov.dataset.screen = '';
-  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v0.16 · 蜀线第一章 + 主线 3 场</div>
+  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v${GAME_VERSION} · 蜀线第一章 + 主线 3 场</div>
     <div class="sub" id="stam" style="margin:0 0 4px;font-weight:700;color:#8f1d14">${staminaText()}</div>
     <button class="btn" data-act="select">出征</button>
     <button class="btn alt" data-act="camp">营帐（军功 ${save.merit}）</button>
@@ -2068,6 +2074,18 @@ function frame(now) {
 }
 showTitle();
 restoreSession();
+// 自动检查新版本：手机浏览器或主屏幕 App 会缓存旧页面，发现网上有新版本就自动刷新
+function checkUpdate() {
+  if (location.protocol === 'file:') return;
+  fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
+    const m = t.match(/const GAME_VERSION = '([^']+)'/);
+    if (!m || m[1] === GAME_VERSION) return;
+    if (G && G.state === 'play') { pendingUpdate = m[1]; return; }
+    location.replace(location.pathname + '?v=' + m[1]);
+  }).catch(() => {});
+}
+checkUpdate();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 requestAnimationFrame(frame);
 window.__game = () => G; // 调试用
 </script>

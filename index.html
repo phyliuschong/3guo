@@ -66,7 +66,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.19';
+const GAME_VERSION = '0.20';
 let pendingUpdate = null;
 const SPEED = Math.max(0.1, Math.min(20, parseFloat(qs.get('speed')) || 1));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -227,7 +227,7 @@ function talentEff() { const o = {}; for (const k in save.talents) o[k] = TEFF(s
 // 装备强化：+1 到 +15，每级主属性 +5%，花军功
 const ENH_MAX = 15;
 // 强化跟部位走：+1~+5 必成；+6/+9/+12 为保底级，失败掉回最近的保底级
-const ENH_RATE = [1, 1, 1, 1, 1, 1, 0.8, 0.7, 0.6, 0.5, 0.45, 0.4, 0.35, 0.3, 0.25, 0.2]; // 下标=目标等级
+const ENH_RATE = [1, 1, 1, 1, 1, 1, 0.8, 0.7, 0.6, 0.5, 0.45, 0.4, 0.35, 0.1, 0.1, 0.1]; // 下标=目标等级
 const ENH_SAFE = [6, 9, 12];
 function enhCost(lv) { return 50 * (lv + 1) + 10 * lv * lv; }
 function enhFloor(lv) { let f = lv; for (const x of ENH_SAFE) if (lv >= x) f = x; return f; }

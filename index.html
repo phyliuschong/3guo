@@ -75,7 +75,7 @@ const SAVE_KEY = 'sgss_save_v1';
 function defSave() { return { merit: 0, talents: { jiang: 0, bing: 0, mou: 0, liang: 0 }, runs: 0, wins: 0, best: 0, codex: {},
   heroes: { guan: { xp: 0, lvl: 1, pts: 0, tech: {} }, zhuge: { xp: 0, lvl: 1, pts: 0, tech: {} }, lvbu: { xp: 0, lvl: 1, pts: 0, tech: {} } },
   unlocked: {}, cleared: {}, mute: false, stamina: 50, staminaT: 0,
-  inv: [], equip: { weapon: null, armor: null, boots: null, relic: null }, nextId: 1 }; }
+  inv: [], equip: { weapon: null, helm: null, armor: null, boots: null, relic: null }, nextId: 1 }; }
 function normalizeSave(s) {
   const d = defSave(); if (!s || typeof s !== 'object') return d;
   Object.assign(d, s); d.talents = Object.assign(defSave().talents, s.talents || {});
@@ -100,16 +100,16 @@ function staminaText() {
   const ms = Math.max(0, save.staminaT + ST_MS - Date.now()), m = Math.floor(ms / 60000), sec = Math.floor(ms % 60000 / 1000);
   return `体力 ${v}/${ST_MAX}（${m}:${String(sec).padStart(2, '0')} 后 +1）`;
 }
-function trySpendStamina() {
-  const v = staminaNow();
-  if (v < ST_COST) return false;
+function trySpendStamina(cost) {
+  cost = cost || ST_COST; const v = staminaNow();
+  if (v < cost) return false;
   if (v >= ST_MAX) save.staminaT = Date.now();
-  save.stamina = v - ST_COST; store(); return true;
+  save.stamina = v - cost; store(); return true;
 }
-function staminaShort() {
-  staminaNow(); const need = ST_COST - save.stamina;
+function staminaShort(cost) {
+  cost = cost || ST_COST; staminaNow(); const need = cost - save.stamina;
   const ms = save.staminaT + ST_MS - Date.now() + (need - 1) * ST_MS;
-  return `体力不足，每次出征需要 ${ST_COST} 点。约 ${Math.ceil(ms / 60000)} 分钟后够出征一次。`;
+  return `体力不足，这一关出征需要 ${cost} 点。约 ${Math.ceil(ms / 60000)} 分钟后够出征一次。`;
 }
 setInterval(() => { const el = document.getElementById('stam'); if (el) el.textContent = staminaText(); }, 1000);
 function readLocal(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
@@ -264,29 +264,44 @@ const MAXLV = 5, MAXSLOT = 6;
 const RARITY = [
   { n: '凡', c: '#6b5a3a', m: 1, w: 50 }, { n: '良', c: '#2f7d4a', m: 1.4, w: 30 },
   { n: '精', c: '#2b5d8a', m: 1.9, w: 15 }, { n: '绝', c: '#b8860b', m: 2.6, w: 5 }];
-const SLOTS = { weapon: '兵刃', armor: '甲胄', boots: '战靴', relic: '宝物' };
+const SLOTS = { weapon: '兵刃', helm: '头盔', armor: '甲胄', boots: '战靴', relic: '宝物' };
 const ITEMS = {
   dipao: { name: '地公道袍', ch: '袍', slot: 'armor', src: 'bao', stats: { hp: 0.05, regen: 0.3 } },
   difu: { name: '地公符印', ch: '印', slot: 'relic', src: 'bao', stats: { xp: 0.06, pickup: 0.1 } },
-  dixue: { name: '地公云履', ch: '履', slot: 'boots', src: 'bao', stats: { speed: 0.04, pickup: 0.12 } },
+  dixue: { name: '地公云履', ch: '履', slot: 'boots', src: 'bao', set: 'taiping', stats: { speed: 0.04, pickup: 0.12 } },
   rendao: { name: '人公长刀', ch: '刃', slot: 'weapon', src: 'liang', stats: { dmg: 0.08, cd: -0.03 } },
   renjia: { name: '人公铁甲', ch: '甲', slot: 'armor', src: 'liang', stats: { hp: 0.08, armor: 1 } },
   renxue: { name: '人公战靴', ch: '靴', slot: 'boots', src: 'liang', stats: { speed: 0.06 } },
-  tianzhang: { name: '天公九节杖', ch: '杖', slot: 'weapon', src: 'jiao', stats: { dmg: 0.1, area: 0.08 } },
+  tianzhang: { name: '天公九节杖', ch: '杖', slot: 'weapon', src: 'jiao', set: 'taiping', stats: { dmg: 0.1, area: 0.08 } },
   taiping: { name: '太平要术', ch: '术', slot: 'relic', src: 'jiao', stats: { cd: -0.05 }, special: 'thunder', sdesc: '每 5 秒召雷轰击最近的敌人' },
-  huangtian: { name: '黄天大氅', ch: '氅', slot: 'armor', src: 'jiao', stats: { hp: 0.1, morale: 0.15 } },
-  huadao: { name: '华雄大刀', ch: '刀', slot: 'weapon', src: 'hua', stats: { dmg: 0.09 } },
-  xlpijia: { name: '西凉皮甲', ch: '皮', slot: 'armor', src: 'hua', stats: { hp: 0.07, speed: 0.02 } },
-  xlma: { name: '西凉战马', ch: '马', slot: 'boots', src: 'hua', stats: { speed: 0.07 } },
+  huangtian: { name: '黄天大氅', ch: '氅', slot: 'armor', src: 'jiao', set: 'taiping', stats: { hp: 0.1, morale: 0.15 } },
+  huangjin: { name: '黄天头巾', ch: '巾', slot: 'helm', src: 'jiao', set: 'taiping', stats: { hp: 0.05, morale: 0.1 } },
+  huadao: { name: '华雄大刀', ch: '刀', slot: 'weapon', src: 'hua', set: 'xiliang', stats: { dmg: 0.09 } },
+  xlpijia: { name: '西凉皮甲', ch: '皮', slot: 'armor', src: 'hua', set: 'xiliang', stats: { hp: 0.07, speed: 0.02 } },
+  xlma: { name: '西凉战马', ch: '马', slot: 'boots', src: 'hua', set: 'xiliang', stats: { speed: 0.07 } },
+  xlkui: { name: '西凉铁盔', ch: '盔', slot: 'helm', src: 'hua', set: 'xiliang', stats: { hp: 0.06, armor: 1 } },
   jiaogong: { name: '西凉角弓', ch: '弓', slot: 'weapon', src: 'hu', stats: { dmg: 0.06, cd: -0.04 } },
   hufu: { name: '胡骑兵符', ch: '符', slot: 'relic', src: 'hu', stats: { xp: 0.05, morale: 0.1 } },
   hudeng: { name: '胡骑马镫', ch: '镫', slot: 'boots', src: 'hu', stats: { speed: 0.05, pickup: 0.1 } },
-  liankai: { name: '兽面连环铠', ch: '铠', slot: 'armor', src: 'lvbu', stats: { hp: 0.12, armor: 2 } },
-  chituan: { name: '赤兔宝鞍', ch: '鞍', slot: 'boots', src: 'lvbu', stats: { speed: 0.09, morale: 0.1 } },
+  fangtian: { name: '方天画戟', ch: '戟', slot: 'weapon', src: 'lvbu', set: 'feijiang', stats: { dmg: 0.12 } },
+  zijin: { name: '紫金冠', ch: '冠', slot: 'helm', src: 'lvbu', set: 'feijiang', stats: { hp: 0.06, dmg: 0.04 } },
+  liankai: { name: '兽面连环铠', ch: '铠', slot: 'armor', src: 'lvbu', set: 'feijiang', stats: { hp: 0.12, armor: 2 } },
+  chituan: { name: '赤兔宝鞍', ch: '鞍', slot: 'boots', src: 'lvbu', set: 'feijiang', stats: { speed: 0.09, morale: 0.1 } },
   shiman: { name: '狮蛮宝带', ch: '带', slot: 'relic', src: 'lvbu', stats: { dmg: 0.08, hp: 0.05 } },
 };
 const STATNAME = { dmg: '伤害', cd: '冷却', area: '范围', hp: '生命', armor: '护甲', speed: '移速', xp: '经验', pickup: '拾取', regen: '回血/秒', morale: '士气获取' };
-const DROP = { bao: 0.4, liang: 0.4, jiao: 0.75, hua: 0.4, hu: 0.4, lvbu: 0.75 };
+const DROP = { bao: 0.4, liang: 0.4, jiao: 0.75, hua: 0.4, hu: 0.4, lvbu: 0.75, huaboss: 0.75 };
+const DROPPOOL = { huaboss: 'hua' };
+const SETS = {
+  taiping: { name: '太平道', d2: '冷却 -6%', d4: '每 5 秒召雷轰击附近敌人（与太平要术叠加时雷更强）', b2: { cd: -0.06 } },
+  xiliang: { name: '西凉', d2: '移速 +8%', d4: '放完绝技后 4 秒内伤害 +30%', b2: { speed: 0.08 } },
+  feijiang: { name: '飞将', d2: '伤害 +10%', d4: '击败精英后 5 秒内出手速度翻倍', b2: { dmg: 0.1 } },
+};
+function equippedSets() {
+  const c = {};
+  for (const slot in save.equip) { const it = save.inv.find(x => x.id === save.equip[slot]); if (it && ITEMS[it.t].set) c[ITEMS[it.t].set] = (c[ITEMS[it.t].set] || 0) + 1; }
+  return c;
+}
 function itemStats(it) {
   const t = ITEMS[it.t], m = RARITY[it.r].m, o = {};
   for (const k in t.stats) o[k] = k === 'armor' ? Math.max(1, Math.round(t.stats[k] * m)) : t.stats[k] * m;
@@ -299,10 +314,10 @@ function statText(k, v) {
 }
 function itemDesc(it) {
   const st = itemStats(it), t = ITEMS[it.t];
-  return Object.keys(st).map(k => statText(k, st[k])).join('，') + (t.special ? `；${t.sdesc}` : '');
+  return (t.set ? `〔${SETS[t.set].name}套〕` : '') + Object.keys(st).map(k => statText(k, st[k])).join('，') + (t.special ? `；${t.sdesc}` : '');
 }
 function rollItem(src) {
-  const ids = Object.keys(ITEMS).filter(k => ITEMS[k].src === src);
+  const pool = DROPPOOL[src] || src, ids = Object.keys(ITEMS).filter(k => ITEMS[k].src === pool);
   const roll = () => { let x = Math.random() * 100; for (let i = 0; i < RARITY.length; i++) { x -= RARITY[i].w; if (x <= 0) return i; } return 0; };
   let r = roll(); if (ETYPES[src].boss) r = Math.max(r, roll(), 1);
   return { t: pick(ids), r };
@@ -365,6 +380,11 @@ function buildMods() {
     const st = itemStats(it); for (const k in st) m[k] += st[k];
     if (ITEMS[it.t].special) m.special[ITEMS[it.t].special] = RARITY[it.r].m;
   }
+  const sc = equippedSets();
+  for (const k in sc) {
+    if (sc[k] >= 2) for (const st in SETS[k].b2) m[st] += SETS[k].b2[st];
+    if (sc[k] >= 4) { if (k === 'taiping') m.special.thunder = (m.special.thunder || 0) + 1.5; else m.special[k] = 1; }
+  }
   return m;
 }
 
@@ -383,22 +403,37 @@ const ETYPES = {
   xdun: { name: '西凉盾兵', ch: '盾', color: '#4f5a4a', hp: 50, speed: 40, dmg: 11, r: 15, xp: 3, armorMul: 0.5 },
   hua: { name: '华雄', ch: '华', color: '#6a3a2a', hp: 750, speed: 72, dmg: 18, r: 22, xp: 25, elite: true, charger: true, dashMul: 5 },
   hu: { name: '胡轸', ch: '轸', color: '#3a5a6a', hp: 650, speed: 55, dmg: 15, r: 22, xp: 25, elite: true, volley: true },
+  huaboss: { name: '华雄', ch: '华', color: '#6a3a2a', hp: 4200, speed: 78, dmg: 20, r: 28, xp: 0, boss: true, charger: true, dashMul: 5 },
   lvbu: { name: '吕布', ch: '吕', color: '#7a1010', hp: 6500, speed: 85, dmg: 24, r: 30, xp: 0, boss: true, charger: true, dashMul: 6 },
   clone: { name: '张角幻影', ch: '角', color: '#9a8ab0', hp: 120, speed: 70, dmg: 10, r: 24, xp: 1 },
 };
 const STAGES = {
-  huangjin: { id: 'huangjin', idx: '第一关', name: '黄巾之乱', year: '184 年', goal: '坚持 10 分钟，斩杀张角', bg: '#e9dcbc', grass: 'rgba(90,70,40,0.28)', hpMul: 1,
+  huangjin: { id: 'huangjin', no: 1, cost: 8, idx: '主线 · 第 1 场', name: '黄巾之乱', year: '184 年', goal: '坚持 10 分钟，斩杀张角', bg: '#e9dcbc', grass: 'rgba(90,70,40,0.28)', hpMul: 1,
     weights: tm => { const w = [['li', 10]]; if (tm > 1.5) w.push(['bomb', 3]); if (tm > 2.5) w.push(['dao', 2]); if (tm > 3.5) w.push(['kuang', 2]); if (tm > 5) w.push(['dun', 1.6]); return w; },
     ring: 'li', ringText: '黄巾军包围了你', event: 'storm',
     elites: [{ at: 180, id: 'bao', escort: 'li', n: 8 }, { at: 360, id: 'liang', escort: 'kuang', n: 10 }],
     boss: { at: 510, id: 'jiao', title: '大贤良师 张角', intro: '斩杀张角即可获胜' },
     win: ['大破黄巾！', '张角授首，黄巾溃散。'], hold: '援军已到，但张角逃走了。' },
-  hulao: { id: 'hulao', idx: '第二关', name: '虎牢关', year: '190 年', goal: '坚持 10 分钟，击败吕布', bg: '#dcd4c2', grass: 'rgba(70,70,60,0.3)', hpMul: 1.35, need: 'huangjin',
+  sishui: { id: 'sishui', no: 2, cost: 8, idx: '主线 · 第 2 场', name: '汜水关', year: '190 年', goal: '坚持 10 分钟，斩杀华雄', bg: '#e3d8c0', grass: 'rgba(80,75,50,0.3)', hpMul: 1.15, need: 'huangjin',
+    weights: tm => { const w = [['xl', 10]]; if (tm > 1.5) w.push(['tie', 3]); if (tm > 3) w.push(['gong', 2.5]); if (tm > 5) w.push(['xdun', 1.6]); return w; },
+    ring: 'xl', ringText: '西凉军包围了你', event: 'stampede',
+    elites: [{ at: 240, id: 'hu', escort: 'gong', n: 8 }],
+    boss: { at: 510, id: 'huaboss', title: '骁将 华雄', intro: '斩杀华雄即可获胜' },
+    win: ['斩华雄于关下！', '华雄授首，诸侯军士气大振。'], hold: '守住了，但华雄退回了关内。' },
+  hulao: { id: 'hulao', no: 3, cost: 8, idx: '主线 · 第 3 场', name: '虎牢关', year: '190 年', goal: '坚持 10 分钟，击败吕布', bg: '#dcd4c2', grass: 'rgba(70,70,60,0.3)', hpMul: 1.35, need: 'sishui',
     weights: tm => { const w = [['xl', 10]]; if (tm > 1.5) w.push(['tie', 3]); if (tm > 2.5) w.push(['gong', 3]); if (tm > 4) w.push(['xdun', 2]); return w; },
     ring: 'xl', ringText: '西凉军包围了你', event: 'stampede',
     elites: [{ at: 180, id: 'hua', escort: 'tie', n: 8 }, { at: 360, id: 'hu', escort: 'gong', n: 8 }],
     boss: { at: 510, id: 'lvbu', title: '飞将 吕布', intro: '击败吕布可解锁他为可玩武将' },
     win: ['威震虎牢！', '吕布败走，天下震动。'], hold: '关门已破，但吕布杀出重围走了。' },
+};
+const MAINLINE = ['黄巾之乱', '汜水关', '虎牢关', '界桥', '濮阳', '宛城', '白门楼', '白马延津', '官渡', '长坂坡', '赤壁', '南郡',
+  '潼关', '合肥逍遥津', '濡须口', '定军山', '汉水', '樊城', '麦城', '夷陵', '南中', '街亭', '陈仓', '五丈原'];
+const FACTIONS = {
+  shu: { name: '蜀', start: '关羽、诸葛亮', ch: [['桃园起兵', '张飞'], ['讨伐董卓', '刘备'], ['千里走单骑', '赵云'], ['新野博望', '徐庶'], ['长坂赤壁', '庞统'], ['荆南四郡', '黄忠'], ['入川', '马超'], ['汉中之争', '魏延'], ['南中平叛', '黄月英'], ['六出祁山', '姜维']] },
+  wei: { name: '魏', start: '曹操', ch: [['陈留起兵', '夏侯惇'], ['荥阳追董', '夏侯渊'], ['兖州争霸', '典韦'], ['宛城之变', '许褚'], ['白门楼', '张辽'], ['官渡之战', '徐晃'], ['北征乌桓', '郭嘉'], ['赤壁突围', '曹仁'], ['合肥逍遥津', '张郃'], ['拒守祁山', '司马懿']] },
+  wu: { name: '吴', start: '孙坚', ch: [['江东猛虎', '黄盖'], ['岘山之殇', '孙策'], ['小霸王', '太史慈'], ['平定江东', '周瑜'], ['江夏复仇', '甘宁'], ['赤壁鏖兵', '鲁肃'], ['濡须口', '孙权'], ['白衣渡江', '吕蒙'], ['夷陵', '陆逊'], ['石亭', '孙尚香']] },
+  qun: { name: '群雄', start: '吕布', ch: [['并州狼骑', '高顺'], ['连环计', '貂蝉'], ['长安之乱', '陈宫'], ['辕门射戟', '袁术'], ['界桥之战', '公孙瓒'], ['河北霸主', '袁绍'], ['宛城张绣', '张绣'], ['西凉铁骑', '庞德'], ['南中烽火', '祝融'], ['七擒七纵', '孟获']] },
 };
 const FOLLOWERS = {
   bao: { name: '张宝', ch: '宝', color: '#7b3fa0', kind: 'thunder', desc: '召雷轰击附近敌人' },
@@ -510,6 +545,7 @@ function chibi(g, L) {
   g.globalAlpha = 1;
 }
 const HERO_AURA = { guan: '#3fbf6a', zhuge: '#4a8ae0', lvbu: '#e0402a' };
+LOOK.huaboss = LOOK.hua;
 const chibiCache = new Map();
 function drawPerson(id, x, y, r, flip, ring) {
   const L = LOOK[id]; if (!L) return false;
@@ -625,8 +661,8 @@ function newRun(heroId, stageId) {
 function computeStats() {
   const p = G.passives, t = save.talents, h = G.hero;
   return {
-    dmg: (1 + t.bing * 0.06 + G.mods.dmg) * (G.windT > 0 ? 1.3 : 1) * (h.id === 'lvbu' ? 1 + (0.6 + 0.2 * T('l_kuang')) * Math.max(0, 1 - G.p.hp / G.p.maxHp) : 1),
-    cd: h.cdMul * (1 - 0.06 * (p.guwu || 0)) * (1 + G.mods.cd),
+    dmg: (1 + t.bing * 0.06 + G.mods.dmg) * (G.windT > 0 ? 1.3 : 1) * (G.xlT > 0 ? 1.3 : 1) * (h.id === 'lvbu' ? 1 + (0.6 + 0.2 * T('l_kuang')) * Math.max(0, 1 - G.p.hp / G.p.maxHp) : 1),
+    cd: h.cdMul * (1 - 0.06 * (p.guwu || 0)) * (1 + G.mods.cd) * (G.fjT > 0 ? 0.5 : 1),
     area: 1 + 0.1 * (p.yuanmou || 0) + G.mods.area,
     speed: h.speed * (1 + 0.08 * (p.jixing || 0) + G.mods.speed + 0.1 * T('l_chitu')),
     armor: (p.jianjia || 0) + G.mods.armor,
@@ -704,6 +740,7 @@ function kill(e) {
   }
   if (ty.elite) {
     G.elitesKilled++; G.hitstop = 0.12; G.shake = 0.25; sfx('drum');
+    if (G.mods.special.feijiang) { G.fjT = 5; addText(G.p.x, G.p.y - 40, '飞将！', '#b3261e'); }
     G.gems.push({ x: e.x, y: e.y, kind: 'star', mag: true });
     save.codex[e.typeId] = (save.codex[e.typeId] || 0) + 1;
     dropLoot(e);
@@ -989,6 +1026,7 @@ function bossAI(e, dt, d, dx, dy) {
   e.bt = 0;
   const p = G.p, low = e.hp / e.maxHp < 0.35;
   if (e.typeId === 'lvbu') { lvbuMove(e, low); return; }
+  if (e.typeId === 'huaboss') { huaMove(e, low); return; }
   const moves = low ? ['rain', 'thunder', 'summon', 'rain'] : ['thunder', 'summon', 'clone'];
   const m = moves[(e.mi = ((e.mi || 0) + 1)) % moves.length];
   if (m === 'thunder') {
@@ -1015,6 +1053,15 @@ function lvbuMove(e, low) {
   else if (m === 'spin') { G.strikes.push({ x: e.x, y: e.y, r: 150, t: 0.9, T: 0.9, dmg: 24, enemies: false, player: true, c: '#7a1010' }); addText(e.x, e.y - 40, '画戟横扫', '#7a1010'); }
   else if (m === 'arrow') { for (let i = 0; i < (low ? 3 : 1); i++) G.lanes.push({ kind: 'arrow', x: e.x, y: e.y, ang: a + (i - (low ? 1 : 0)) * 0.35, len: 1100, w: 30, t: 0.9, T: 0.9 }); addText(e.x, e.y - 40, '看箭！', '#7a1010'); }
   else { for (let i = 0; i < 6; i++) spawn('tie', e.x + rand(-80, 80), e.y + rand(-80, 80)); }
+}
+function huaMove(e, low) {
+  const p = G.p;
+  const moves = low ? ['charge', 'cleave', 'summon', 'charge'] : ['charge', 'summon', 'cleave'];
+  const m = moves[(e.mi = ((e.mi || 0) + 1)) % moves.length];
+  const a = Math.atan2(p.y - e.y, p.x - e.x);
+  if (m === 'charge') { e.chain = low ? 3 : 2; e.state = 'wind'; e.st = 0.55; e.cdx = Math.cos(a); e.cdy = Math.sin(a); addText(e.x, e.y - 40, '关东鼠辈！', '#6a3a2a'); }
+  else if (m === 'cleave') { for (let i = -1; i <= 1; i++) G.strikes.push({ x: e.x + Math.cos(a + i * 0.6) * 90, y: e.y + Math.sin(a + i * 0.6) * 90, r: 62, t: 0.9, T: 0.9, dmg: 22, enemies: false, player: true, c: '#6a3a2a' }); addText(e.x, e.y - 40, '大刀劈来', '#6a3a2a'); }
+  else { for (let i = 0; i < (low ? 8 : 5); i++) spawn('tie', e.x + rand(-80, 80), e.y + rand(-80, 80)); addText(e.x, e.y - 40, '铁骑何在！', '#6a3a2a'); }
 }
 function fireLane(L) {
   const c = Math.cos(L.ang), sn = Math.sin(L.ang);
@@ -1116,6 +1163,7 @@ function fireScale() { return G.windT > 0 ? 1.3 * (T('z_fire') ? 1.5 : 1) : 1; }
 function castSkill() {
   if (!G || G.state !== 'play' || G.paused || G.p.morale < G.moraleNeed) return;
   const p = G.p; p.morale = 0; sfx('skill');
+  if (G.mods.special.xiliang) G.xlT = 4;
   if (G.hero.id === 'guan') {
     let dx = input.jx, dy = input.jy; const l = Math.hypot(dx, dy);
     if (l < 0.1) { dx = p.fx; dy = p.fy; } else { dx /= l; dy /= l; }
@@ -1155,7 +1203,7 @@ function update(dt) {
   if (ml > 0.15) { p.fx = mx / ml; p.fy = my / ml; }
   p.iframes -= dt;
   p.hp = Math.min(p.maxHp, p.hp + S.regen * dt);
-  G.windT = Math.max(0, G.windT - dt);
+  G.windT = Math.max(0, G.windT - dt); G.xlT = Math.max(0, (G.xlT || 0) - dt); G.fjT = Math.max(0, (G.fjT || 0) - dt);
   G.fearT = Math.max(0, G.fearT - dt);
   G.kongCd = Math.max(0, G.kongCd - dt);
   if (G.strats.includes('kongcheng') && G.kongCd <= 0 && p.hp < p.maxHp * 0.2) { G.fearT = 5; G.kongCd = 60; banner('空城计', '敌军疑有伏兵，不敢靠近'); }
@@ -1489,7 +1537,7 @@ function endRun(win, how) {
     ${G.loot.length ? `<div class="sub" style="margin:10px 0 0">缴获装备</div>${lootHtml}` : ''}
     ${autoSalv ? `<div class="small">库房已满，自动分解旧装备得军功 +${autoSalv}</div>` : ''}
     <div class="sub" id="stam" style="margin:8px 0 0;font-weight:700;color:#8f1d14">${staminaText()}</div>
-    <div class="row"><button class="btn" data-act="again">再战（${ST_COST} 体力）</button><button class="btn alt" data-act="camp">营帐</button></div>
+    <div class="row"><button class="btn" data-act="again">再战（${G.stage.cost || ST_COST} 体力）</button><button class="btn alt" data-act="camp">营帐</button></div>
     <button class="btn alt" data-act="title">返回主页</button></div>`;
   showOv();
 }
@@ -1527,7 +1575,7 @@ function showAuth(msg, ok) {
 }
 function showTitle() {
   G = null; pauseBtn.style.display = 'none'; skillBtn.style.display = 'none'; ov.dataset.screen = '';
-  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v0.9 · 黄巾之乱 / 虎牢关</div>
+  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v0.10 · 主线：黄巾之乱 / 汜水关 / 虎牢关</div>
     <div class="sub" id="stam" style="margin:0 0 4px;font-weight:700;color:#8f1d14">${staminaText()}</div>
     <button class="btn" data-act="select">出征</button>
     <button class="btn alt" data-act="camp">营帐（军功 ${save.merit}）</button>
@@ -1538,22 +1586,31 @@ function showTitle() {
     <div class="small">手指按住屏幕任意处拖动即可移动，攻击全自动。<br>士气满后点右下角释放绝技。电脑上可用 WASD 和空格。<br>支持蓝牙手柄：摇杆移动，A 键绝技，Start 暂停。<br>出征 ${save.runs} 次 · 胜 ${save.wins} 次</div></div>`;
   showOv();
 }
-let selHero = 'guan', selStage = 'huangjin', selMsg = '';
+let selHero = 'guan', selStage = 'huangjin', selMsg = '', selLine = 'main';
 function heroOpen(h) { return !h.locked || save.unlocked[h.id]; }
-function stageOpen(st) { return !st.need || save.cleared[st.need]; }
+function stageOpen(st) { return !st.need || save.cleared[st.need] || save.cleared[st.id]; }
 function showSelect() {
   const card = h => heroOpen(h) ? `<button class="card ${selHero === h.id ? 'sel' : ''}" data-act="hero" data-id="${h.id}"><span class="icon" style="background:${h.color};color:#fff">${h.ch}</span><span><span class="ct">${h.name}</span><span class="tag">${WEAPONS[h.weapon].name}　熟练 Lv ${save.heroes[h.id].lvl}</span>
     <div class="cd">生命 ${h.hp}　${h.passive}<br>绝技「${h.skill}」：${h.skillDesc}</div></span></button>`
     : `<div class="card" style="opacity:.55"><span class="icon">？</span><span><span class="ct">${h.name}</span><span class="tag">未解锁</span><div class="cd">在虎牢关击败吕布后解锁</div></span></div>`;
-  const scard = st => stageOpen(st) ? `<button class="card ${selStage === st.id ? 'sel' : ''}" data-act="stage" data-id="${st.id}"><span class="icon">${st.idx.slice(1, 2)}</span><span><span class="ct">${st.name}</span><span class="tag">${st.year}${save.cleared[st.id] ? '　已通关' : ''}</span><div class="cd">${st.goal}</div></span></button>`
-    : `<div class="card" style="opacity:.55"><span class="icon">？</span><span><span class="ct">${st.name}</span><span class="tag">未开放</span><div class="cd">先通关「${STAGES[st.need].name}」</div></span></div>`;
+  const byNo = {}; for (const st of Object.values(STAGES)) byNo[st.no] = st;
+  const lock = (icon, name, tag, cd) => `<div class="card" style="opacity:.5;cursor:default"><span class="icon">${icon}</span><span><span class="ct">${name}</span><span class="tag">${tag}</span><div class="cd">${cd}</div></span></div>`;
+  const scard = (name, i) => { const st = byNo[i + 1];
+    if (!st) return lock(i + 1, name, '制作中', '后续版本开放');
+    if (!stageOpen(st)) return lock(i + 1, name, '未开放', `先通关「${STAGES[st.need].name}」`);
+    return `<button class="card ${selStage === st.id ? 'sel' : ''}" data-act="stage" data-id="${st.id}"><span class="icon">${st.no}</span><span><span class="ct">${st.name}</span><span class="tag">${st.year}${save.cleared[st.id] ? '　已通关' : ''}</span><div class="cd">${st.goal}</div></span></button>`; };
+  const ltabs = [['main', '主线'], ...Object.entries(FACTIONS).map(([k, f]) => [k, f.name])].map(([k, n]) => `<button class="btn ${selLine === k ? '' : 'alt'}" style="margin:0;padding:7px 4px;font-size:15px" data-act="line" data-id="${k}">${n}</button>`).join('');
+  let lbody;
+  if (selLine === 'main') lbody = `<div class="small" style="margin:2px 0 6px">三国各大战役，主要掉落套装。</div>` + MAINLINE.map(scard).join('');
+  else { const f = FACTIONS[selLine]; lbody = `<div class="small" style="margin:2px 0 6px">${f.name}线 100 关，起始武将：${f.start}。每章第 10 关解锁一名武将。制作中。</div>` +
+    f.ch.map(([n, hero], i) => lock(i + 1, `第${'一二三四五六七八九十'[i]}章 ${n}`, `第 ${i * 10 + 1}–${i * 10 + 10} 关`, `章末解锁：${hero}`)).join(''); }
   if (!heroOpen(HEROES[selHero])) selHero = 'guan';
   if (!stageOpen(STAGES[selStage])) selStage = 'huangjin';
   ov.innerHTML = `<div class="panel"><h2>选择武将</h2>${Object.values(HEROES).map(card).join('')}
-    <h2 style="margin-top:14px">选择战役</h2>${Object.values(STAGES).map(scard).join('')}
+    <h2 style="margin-top:14px">选择关卡</h2><div class="row" style="margin-bottom:8px">${ltabs}</div><div style="max-height:46vh;overflow-y:auto">${lbody}</div>
     ${selMsg ? `<div class="small" style="color:#b3261e;font-size:14px">${selMsg}</div>` : ''}
     <div class="sub" id="stam" style="margin:10px 0 0;font-weight:700;color:#8f1d14">${staminaText()}</div>
-    <button class="btn" data-act="start">出征（消耗 ${ST_COST} 体力）</button><button class="btn alt" data-act="title">返回</button></div>`;
+    <button class="btn" data-act="start">出征「${STAGES[selStage].name}」（消耗 ${STAGES[selStage].cost || ST_COST} 体力）</button><button class="btn alt" data-act="title">返回</button></div>`;
   selMsg = '';
   showOv();
 }
@@ -1587,13 +1644,16 @@ function showCamp() {
       const it = save.inv.find(x => x.id === save.equip[sl]);
       return `<div class="stat"><span>${SLOTS[sl]}</span><span style="text-align:right">${it ? `<span style="color:${RARITY[it.r].c}">【${RARITY[it.r].n}】${ITEMS[it.t].name}</span><br><span style="font-size:12px">${itemDesc(it)}</span>` : '<span style="color:#9a8a6a">空</span>'}</span></div>`;
     }).join('');
+    const sc = equippedSets();
+    body += Object.keys(SETS).filter(k => sc[k]).map(k => { const S0 = SETS[k], n = sc[k];
+      return `<div class="small" style="margin:6px 0 0;text-align:left"><b>${S0.name}套 ${n}/4</b>　<span style="color:${n >= 2 ? '#2f7d4a' : '#9a8a6a'}">2 件：${S0.d2}</span>　<span style="color:${n >= 4 ? '#2f7d4a' : '#9a8a6a'}">4 件：${S0.d4}</span></div>`; }).join('');
     const list = save.inv.slice().sort((a, b) => b.r - a.r);
     body += `<div class="sub" style="margin:12px 0 4px">库房（${save.inv.length}/40）</div>`;
     body += list.length ? list.map(it => {
       const on = save.equip[ITEMS[it.t].slot] === it.id, R = RARITY[it.r];
       return `<div class="card" style="cursor:default;margin:4px 0;padding:8px"><span class="icon" style="width:38px;height:38px;font-size:18px;border-color:${R.c};color:${R.c}">${ITEMS[it.t].ch}</span><span style="flex:1"><span class="ct" style="font-size:15px;color:${R.c}">【${R.n}】${ITEMS[it.t].name}</span><span class="tag">${SLOTS[ITEMS[it.t].slot]}</span><div class="cd">${itemDesc(it)}</div></span>
         <span style="display:flex;flex-direction:column;gap:4px">${on ? `<button class="btn alt" style="width:auto;margin:0;padding:5px 8px;font-size:13px" data-act="unequip" data-id="${it.id}">卸下</button>` : `<button class="btn" style="width:auto;margin:0;padding:5px 8px;font-size:13px" data-act="equip" data-id="${it.id}">穿戴</button><button class="btn alt" style="width:auto;margin:0;padding:5px 8px;font-size:13px" data-act="salvage" data-id="${it.id}">分解 +${salvageValue(it)}</button>`}</span></div>`;
-    }).join('') : '<div class="small">还没有装备。击败张宝、张梁有 40% 几率掉落，击败张角有 75% 几率掉落，品质更高。</div>';
+    }).join('') : '<div class="small">还没有装备。主线战役的精英和 Boss 会掉装备，Boss 掉落的品质更高。兵刃、头盔、甲胄、战靴可以凑成套装：太平道（黄巾之乱）、西凉（汜水关、虎牢关的华雄）、飞将（虎牢关的吕布）。</div>';
   }
   ov.innerHTML = `<div class="panel"><h2>营帐</h2><div class="sub">军功：<b>${save.merit}</b></div><div class="row" style="margin-bottom:10px">${tabs}</div>${body}
     <button class="btn" data-act="select">出征</button><button class="btn alt" data-act="title">返回</button></div>`;
@@ -1606,9 +1666,10 @@ ov.addEventListener('click', e => {
   else if (act === 'camp') showCamp();
   else if (act === 'title') showTitle();
   else if (act === 'hero') { selHero = b.dataset.id; showSelect(); }
-  else if (act === 'start') { if (trySpendStamina()) newRun(selHero, selStage); else { selMsg = staminaShort(); showSelect(); } }
-  else if (act === 'again') { const h = G ? G.hero.id : selHero, st = G ? G.stage.id : selStage; if (trySpendStamina()) newRun(h, st); else { selHero = h; selStage = st; selMsg = staminaShort(); showSelect(); } }
+  else if (act === 'start') { const c = STAGES[selStage].cost; if (trySpendStamina(c)) newRun(selHero, selStage); else { selMsg = staminaShort(c); showSelect(); } }
+  else if (act === 'again') { const h = G ? G.hero.id : selHero, st = G ? G.stage.id : selStage, c = STAGES[st].cost; if (trySpendStamina(c)) newRun(h, st); else { selHero = h; selStage = st; selMsg = staminaShort(c); showSelect(); } }
   else if (act === 'stage') { selStage = b.dataset.id; showSelect(); }
+  else if (act === 'line') { selLine = b.dataset.id; showSelect(); }
   else if (act === 'mute') { setMute(!save.mute); showTitle(); }
   else if (act === 'auth') { authTab = 'login'; showAuth(); }
   else if (act === 'atab') { authTab = b.dataset.id; showAuth(); }

@@ -1794,7 +1794,7 @@ function showAuth(msg, ok) {
 }
 function showTitle() {
   G = null; pauseBtn.style.display = 'none'; skillBtn.style.display = 'none'; ov.dataset.screen = '';
-  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v0.15 · 蜀线第一章 + 主线 3 场</div>
+  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v0.16 · 蜀线第一章 + 主线 3 场</div>
     <div class="sub" id="stam" style="margin:0 0 4px;font-weight:700;color:#8f1d14">${staminaText()}</div>
     <button class="btn" data-act="select">出征</button>
     <button class="btn alt" data-act="camp">营帐（军功 ${save.merit}）</button>
@@ -1833,7 +1833,7 @@ function showSelect() {
   if (!heroOpen(HEROES[selHero])) selHero = 'guan';
   if (!stageOpen(STAGES[selStage])) selStage = 'shu1';
   ov.innerHTML = `<div class="panel"><h2>选择武将</h2>${Object.values(HEROES).map(card).join('')}
-    <h2 style="margin-top:14px">选择关卡</h2><div class="row" style="margin-bottom:8px">${ltabs}</div><div style="max-height:46vh;overflow-y:auto">${lbody}</div>
+    <h2 style="margin-top:14px">选择关卡</h2><div class="row" style="margin-bottom:8px">${ltabs}</div><div id="stageList" style="max-height:46vh;overflow-y:auto">${lbody}</div>
     ${selMsg ? `<div class="small" style="color:#b3261e;font-size:14px">${selMsg}</div>` : ''}
     <div class="sub" id="stam" style="margin:10px 0 0;font-weight:700;color:#8f1d14">${staminaText()}</div>
     <button class="btn" data-act="start">出征「${STAGES[selStage].name}」（消耗 ${STAGES[selStage].cost || ST_COST} 体力）</button><button class="btn alt" data-act="title">返回</button></div>`;
@@ -1992,7 +1992,7 @@ function bgmTick() {
 let last = performance.now();
 // ====================== 手柄 ======================
 // 标准映射：左摇杆/十字键移动，A(×) 绝技或确认，B(○) 返回，Start 暂停
-const pad = { x: 0, y: 0, prev: [], idx: 0, el: null, rep: 0, connected: false };
+const pad = { x: 0, y: 0, prev: [], idx: 0, el: null, rep: 0, hrep: 0, connected: false };
 addEventListener('gamepadconnected', e => {
   pad.connected = true;
   if (G && G.state === 'play') banner('手柄已连接', e.gamepad.id.slice(0, 30));
@@ -2022,11 +2022,26 @@ function pollPad(dt) {
       const hit = pad.key ? items.findIndex(el => padKey(el) === pad.key) : -1;
       pad.idx = hit >= 0 ? hit : (title === pad.title ? pad.idx : 0);
       pad.el = ov.firstElementChild; pad.title = title;
+      if (items[pad.idx]) items[pad.idx].scrollIntoView({ block: 'center' });
     }
     if (items.length) {
       pad.idx = Math.min(pad.idx, items.length - 1);
       pad.rep -= dt;
-      const dir = y > 0.5 || x > 0.5 ? 1 : y < -0.5 || x < -0.5 ? -1 : 0;
+      // 有页签的界面（选关：主线/蜀/魏/吴/群雄；营帐：天赋/武将/装备）用左右切换页签，上下移动选项
+      const tabs = [...ov.querySelectorAll('[data-act=line],[data-act=ctab]')];
+      const hx = x > 0.5 ? 1 : x < -0.5 ? -1 : 0;
+      if (tabs.length && hx) {
+        if (pad.hrep <= 0) {
+          let cur = tabs.findIndex(b => !b.classList.contains('alt')); if (cur < 0) cur = 0;
+          const nb = tabs[(cur + hx + tabs.length) % tabs.length];
+          pad.hrep = 0.3; nb.click();
+          const first = ov.querySelector('[data-act=stage]') || ov.querySelector('[data-act=line],[data-act=ctab]');
+          pad.key = first && first.dataset.act === 'stage' ? padKey(first) : padKey(nb); pad.el = null;
+          pad.prev = gp.buttons.map(b => b.pressed); return;
+        }
+      } else pad.hrep = 0;
+      if (pad.hrep > 0) pad.hrep -= dt;
+      const dir = tabs.length ? (y > 0.5 ? 1 : y < -0.5 ? -1 : 0) : (y > 0.5 || x > 0.5 ? 1 : y < -0.5 || x < -0.5 ? -1 : 0);
       if (dir && pad.rep <= 0) { pad.idx = (pad.idx + dir + items.length) % items.length; pad.rep = 0.22; items[pad.idx].scrollIntoView({ block: 'nearest' }); }
       if (!dir) pad.rep = 0;
       items.forEach((el, i) => el.classList.toggle('gpfocus', i === pad.idx));

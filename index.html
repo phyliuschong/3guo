@@ -74,7 +74,7 @@ const RUN_LEN = 600; // 10 分钟
 const SAVE_KEY = 'sgss_save_v1';
 function defSave() { return { merit: 0, talents: { jiang: 0, bing: 0, mou: 0, liang: 0 }, runs: 0, wins: 0, best: 0, codex: {},
   heroes: { guan: { xp: 0, lvl: 1, pts: 0, tech: {} }, zhuge: { xp: 0, lvl: 1, pts: 0, tech: {} }, lvbu: { xp: 0, lvl: 1, pts: 0, tech: {} } },
-  unlocked: {}, cleared: {}, mute: false,
+  unlocked: {}, cleared: {}, mute: false, stamina: 50, staminaT: 0,
   inv: [], equip: { weapon: null, armor: null, boots: null, relic: null }, nextId: 1 }; }
 function normalizeSave(s) {
   const d = defSave(); if (!s || typeof s !== 'object') return d;
@@ -84,6 +84,34 @@ function normalizeSave(s) {
   d.unlocked = s.unlocked || {}; d.cleared = s.cleared || {}; d.inv = s.inv || []; d.codex = s.codex || {};
   return d;
 }
+// ---------- 体力 ----------
+const ST_MAX = 50, ST_COST = 5, ST_MS = 6 * 60 * 1000;
+function staminaNow() {
+  const now = Date.now();
+  if (typeof save.stamina !== 'number') save.stamina = ST_MAX;
+  if (save.stamina >= ST_MAX || !save.staminaT) { save.staminaT = now; return save.stamina; }
+  const gained = Math.floor((now - save.staminaT) / ST_MS);
+  if (gained > 0) { save.stamina = Math.min(ST_MAX, save.stamina + gained); save.staminaT = save.stamina >= ST_MAX ? now : save.staminaT + gained * ST_MS; }
+  return save.stamina;
+}
+function staminaText() {
+  const v = staminaNow();
+  if (v >= ST_MAX) return `体力 ${v}/${ST_MAX}（已满）`;
+  const ms = Math.max(0, save.staminaT + ST_MS - Date.now()), m = Math.floor(ms / 60000), sec = Math.floor(ms % 60000 / 1000);
+  return `体力 ${v}/${ST_MAX}（${m}:${String(sec).padStart(2, '0')} 后 +1）`;
+}
+function trySpendStamina() {
+  const v = staminaNow();
+  if (v < ST_COST) return false;
+  if (v >= ST_MAX) save.staminaT = Date.now();
+  save.stamina = v - ST_COST; store(); return true;
+}
+function staminaShort() {
+  staminaNow(); const need = ST_COST - save.stamina;
+  const ms = save.staminaT + ST_MS - Date.now() + (need - 1) * ST_MS;
+  return `体力不足，每次出征需要 ${ST_COST} 点。约 ${Math.ceil(ms / 60000)} 分钟后够出征一次。`;
+}
+setInterval(() => { const el = document.getElementById('stam'); if (el) el.textContent = staminaText(); }, 1000);
 function readLocal(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
 function loadSave() { return normalizeSave(readLocal(SAVE_KEY)); }
 let save = loadSave();
@@ -1300,7 +1328,8 @@ function endRun(win, how) {
     <div class="stat"><span>${G.hero.name} 熟练</span><span>Lv ${hs.lvl}${ups ? `（升 ${ups} 级，技能点 +${ups}）` : ''}</span></div>
     ${G.loot.length ? `<div class="sub" style="margin:10px 0 0">缴获装备</div>${lootHtml}` : ''}
     ${autoSalv ? `<div class="small">库房已满，自动分解旧装备得军功 +${autoSalv}</div>` : ''}
-    <div class="row"><button class="btn" data-act="again">再战</button><button class="btn alt" data-act="camp">营帐</button></div>
+    <div class="sub" id="stam" style="margin:8px 0 0;font-weight:700;color:#8f1d14">${staminaText()}</div>
+    <div class="row"><button class="btn" data-act="again">再战（${ST_COST} 体力）</button><button class="btn alt" data-act="camp">营帐</button></div>
     <button class="btn alt" data-act="title">返回主页</button></div>`;
   showOv();
 }
@@ -1338,7 +1367,8 @@ function showAuth(msg, ok) {
 }
 function showTitle() {
   G = null; pauseBtn.style.display = 'none'; skillBtn.style.display = 'none'; ov.dataset.screen = '';
-  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v0.5.1 · 黄巾之乱 / 虎牢关</div>
+  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v0.6 · 黄巾之乱 / 虎牢关</div>
+    <div class="sub" id="stam" style="margin:0 0 4px;font-weight:700;color:#8f1d14">${staminaText()}</div>
     <button class="btn" data-act="select">出征</button>
     <button class="btn alt" data-act="camp">营帐（军功 ${save.merit}）</button>
     <button class="btn alt" data-act="mute">声音：${save.mute ? '关' : '开'}</button>
@@ -1348,7 +1378,7 @@ function showTitle() {
     <div class="small">手指按住屏幕任意处拖动即可移动，攻击全自动。<br>士气满后点右下角释放绝技。电脑上可用 WASD 和空格。<br>支持蓝牙手柄：摇杆移动，A 键绝技，Start 暂停。<br>出征 ${save.runs} 次 · 胜 ${save.wins} 次</div></div>`;
   showOv();
 }
-let selHero = 'guan', selStage = 'huangjin';
+let selHero = 'guan', selStage = 'huangjin', selMsg = '';
 function heroOpen(h) { return !h.locked || save.unlocked[h.id]; }
 function stageOpen(st) { return !st.need || save.cleared[st.need]; }
 function showSelect() {
@@ -1361,7 +1391,10 @@ function showSelect() {
   if (!stageOpen(STAGES[selStage])) selStage = 'huangjin';
   ov.innerHTML = `<div class="panel"><h2>选择武将</h2>${Object.values(HEROES).map(card).join('')}
     <h2 style="margin-top:14px">选择战役</h2>${Object.values(STAGES).map(scard).join('')}
-    <button class="btn" data-act="start">出征</button><button class="btn alt" data-act="title">返回</button></div>`;
+    ${selMsg ? `<div class="small" style="color:#b3261e;font-size:14px">${selMsg}</div>` : ''}
+    <div class="sub" id="stam" style="margin:10px 0 0;font-weight:700;color:#8f1d14">${staminaText()}</div>
+    <button class="btn" data-act="start">出征（消耗 ${ST_COST} 体力）</button><button class="btn alt" data-act="title">返回</button></div>`;
+  selMsg = '';
   showOv();
 }
 let campTab = 'talent', campHero = 'guan';
@@ -1413,8 +1446,8 @@ ov.addEventListener('click', e => {
   else if (act === 'camp') showCamp();
   else if (act === 'title') showTitle();
   else if (act === 'hero') { selHero = b.dataset.id; showSelect(); }
-  else if (act === 'start') newRun(selHero, selStage);
-  else if (act === 'again') newRun(G ? G.hero.id : selHero, G ? G.stage.id : selStage);
+  else if (act === 'start') { if (trySpendStamina()) newRun(selHero, selStage); else { selMsg = staminaShort(); showSelect(); } }
+  else if (act === 'again') { const h = G ? G.hero.id : selHero, st = G ? G.stage.id : selStage; if (trySpendStamina()) newRun(h, st); else { selHero = h; selStage = st; selMsg = staminaShort(); showSelect(); } }
   else if (act === 'stage') { selStage = b.dataset.id; showSelect(); }
   else if (act === 'mute') { setMute(!save.mute); showTitle(); }
   else if (act === 'auth') { authTab = 'login'; showAuth(); }

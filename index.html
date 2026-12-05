@@ -323,7 +323,7 @@ const TECH = {
       { id: 'l_chitu', name: '赤兔', max: 1, desc: () => '移动速度 +10%' },
       { id: 'l_ren', name: '人中吕布', max: 1, desc: () => '每击杀一名敌人回复 0.3 生命' }] }],
 };
-function heroNeed(l) { return 40 + l * 30; }
+function heroNeed(l) { return 120 + l * 100; }
 function gainHeroXp(id, v) {
   const h = save.heroes[id]; let up = 0; h.xp += v;
   while (h.lvl < 30 && h.xp >= heroNeed(h.lvl)) { h.xp -= heroNeed(h.lvl); h.lvl++; h.pts++; up++; }
@@ -1338,7 +1338,7 @@ function showAuth(msg, ok) {
 }
 function showTitle() {
   G = null; pauseBtn.style.display = 'none'; skillBtn.style.display = 'none'; ov.dataset.screen = '';
-  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v0.5 · 黄巾之乱 / 虎牢关</div>
+  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v0.5.1 · 黄巾之乱 / 虎牢关</div>
     <button class="btn" data-act="select">出征</button>
     <button class="btn alt" data-act="camp">营帐（军功 ${save.merit}）</button>
     <button class="btn alt" data-act="mute">声音：${save.mute ? '关' : '开'}</button>
@@ -1518,6 +1518,7 @@ addEventListener('gamepadconnected', e => {
   if (G && G.state === 'play') banner('手柄已连接', e.gamepad.id.slice(0, 30));
 });
 addEventListener('gamepaddisconnected', () => { pad.connected = false; pad.x = pad.y = 0; if (G && G.state === 'play' && !G.paused) togglePause(); });
+function padKey(el) { return (el.dataset.act || el.id || '') + '|' + (el.dataset.id || el.dataset.i || el.textContent.trim().slice(0, 6)); }
 function pollPad(dt) {
   const list = navigator.getGamepads ? navigator.getGamepads() : [];
   let gp = null; for (const g of list) if (g && g.connected) { gp = g; break; }
@@ -1535,7 +1536,13 @@ function pollPad(dt) {
   } else {
     pad.x = pad.y = 0;
     const items = [...ov.querySelectorAll('button:not([disabled]), input')];
-    if (pad.el !== ov.firstElementChild) { pad.el = ov.firstElementChild; pad.idx = 0; }
+    if (pad.el !== ov.firstElementChild) {
+      // 界面重绘时（比如点亮技能后）尽量留在原来的按钮上
+      const h = ov.querySelector('h2,h1'), title = h ? h.textContent : '';
+      const hit = pad.key ? items.findIndex(el => padKey(el) === pad.key) : -1;
+      pad.idx = hit >= 0 ? hit : (title === pad.title ? pad.idx : 0);
+      pad.el = ov.firstElementChild; pad.title = title;
+    }
     if (items.length) {
       pad.idx = Math.min(pad.idx, items.length - 1);
       pad.rep -= dt;
@@ -1543,6 +1550,7 @@ function pollPad(dt) {
       if (dir && pad.rep <= 0) { pad.idx = (pad.idx + dir + items.length) % items.length; pad.rep = 0.22; items[pad.idx].scrollIntoView({ block: 'nearest' }); }
       if (!dir) pad.rep = 0;
       items.forEach((el, i) => el.classList.toggle('gpfocus', i === pad.idx));
+      if (items[pad.idx]) pad.key = padKey(items[pad.idx]);
       if (press(0)) { const el = items[pad.idx]; if (el.tagName === 'INPUT') el.focus(); else el.click(); }
       if (press(1) || press(9)) {
         const back = ov.querySelector('[data-act=resume],[data-act=title]');

@@ -423,6 +423,109 @@ function sprite(ch, color, r, ring) {
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, s / 2, s / 2 + r * 0.05);
   c.half = s / 2; spriteCache.set(key, c); return c;
 }
+// ---------- Q 版人物（代码绘制） ----------
+// hat: cap 关帽 / lunjin 纶巾 / plume 翎盔 / band 头巾 / taoist 道冠 / tall 高道冠 / fur 皮帽 / helm 铁盔
+// wpn: guandao / fan / ji / spear / saber / staff / gourd / paper / shield / bow / bigblade
+const LOOK = {
+  guan:  { skin: '#c8402e', robe: '#2f6b3a', trim: '#d4a017', hat: 'cap', hc: '#2f6b3a', beard: 'long', bc: '#1c1712', wpn: 'guandao', brow: 1 },
+  zhuge: { skin: '#f2d3b0', robe: '#ece6d4', trim: '#2b5d8a', hat: 'lunjin', hc: '#24354a', beard: 'goatee', bc: '#1c1712', wpn: 'fan' },
+  lvbu:  { skin: '#f2d3b0', robe: '#9c1c1c', trim: '#d4a017', hat: 'plume', hc: '#d4a017', wpn: 'ji', studs: 1, brow: 1 },
+  li:    { skin: '#e8c39a', robe: '#8a6a3a', trim: '#5a4426', hat: 'band', hc: '#e0b020', wpn: 'spear' },
+  bomb:  { skin: '#e8c39a', robe: '#c9742b', trim: '#7a3a14', hat: 'band', hc: '#e0b020', wpn: 'gourd' },
+  dao:   { skin: '#e8c39a', robe: '#b08a3a', trim: '#5a4426', hat: 'taoist', hc: '#e0b020', wpn: 'paper' },
+  kuang: { skin: '#d9a87a', robe: '#8f2a1a', trim: '#e0b020', hat: 'band', hc: '#e0b020', wpn: 'saber', brow: 1 },
+  dun:   { skin: '#e8c39a', robe: '#6b5a3a', trim: '#3a2c1a', hat: 'band', hc: '#e0b020', wpn: 'shield', sc: '#8a6d3b' },
+  bao:   { skin: '#f2d3b0', robe: '#6a3a8a', trim: '#e0b020', hat: 'taoist', hc: '#e0b020', beard: 'goatee', bc: '#1c1712', wpn: 'staff' },
+  liang: { skin: '#e0b48a', robe: '#8c2a2a', trim: '#e0b020', hat: 'helm', hc: '#e0b020', beard: 'short', bc: '#1c1712', wpn: 'saber', brow: 1, studs: 1 },
+  jiao:  { skin: '#f2d3b0', robe: '#d4a017', trim: '#7b3fa0', hat: 'tall', hc: '#7b3fa0', beard: 'long', bc: '#d8d8d8', wpn: 'staff' },
+  clone: { skin: '#e6dcef', robe: '#b8a8d0', trim: '#7b3fa0', hat: 'tall', hc: '#9a8ab0', beard: 'long', bc: '#ffffff', wpn: 'staff', ghost: 1 },
+  xl:    { skin: '#e0b48a', robe: '#6a7a4a', trim: '#4a3a24', hat: 'fur', hc: '#7a6448', wpn: 'spear', brow: 1 },
+  tie:   { skin: '#d9a87a', robe: '#4f5a44', trim: '#2a2a20', hat: 'helm', hc: '#5a5f4a', wpn: 'spear', brow: 1, studs: 1 },
+  gong:  { skin: '#e0b48a', robe: '#6a7a5a', trim: '#4a3a24', hat: 'fur', hc: '#7a6448', wpn: 'bow' },
+  xdun:  { skin: '#e0b48a', robe: '#4f5a4a', trim: '#2a2a20', hat: 'fur', hc: '#7a6448', wpn: 'shield', sc: '#6a6f5a' },
+  hua:   { skin: '#d9a87a', robe: '#6a3a2a', trim: '#c9a227', hat: 'helm', hc: '#8a8f98', beard: 'short', bc: '#1c1712', wpn: 'bigblade', brow: 1, studs: 1 },
+  hu:    { skin: '#e0b48a', robe: '#3a5a6a', trim: '#c9a227', hat: 'fur', hc: '#5a4a38', beard: 'short', bc: '#1c1712', wpn: 'bow', brow: 1 },
+};
+function chibi(g, L) {
+  const line = '#2a1c14';
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  const fill = c => { g.fillStyle = c; g.fill(); g.strokeStyle = line; g.lineWidth = 1.4; g.stroke(); };
+  if (L.ghost) g.globalAlpha = 0.6;
+  g.fillStyle = 'rgba(40,30,20,0.25)'; g.beginPath(); g.ellipse(0, 23, 15, 4, 0, 0, Math.PI * 2); g.fill();
+  if (L.hat === 'plume') {
+    g.strokeStyle = '#b3261e'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(-5, -22); g.bezierCurveTo(-18, -42, -6, -56, 8, -58); g.stroke();
+    g.beginPath(); g.moveTo(5, -22); g.bezierCurveTo(16, -40, 26, -48, 30, -40); g.stroke();
+  }
+  const w = L.wpn, pole = '#6b4a2a', steel = '#c9ced6';
+  const longPole = { guandao: -34, ji: -34, spear: -26, staff: -34, bigblade: -30 };
+  if (longPole[w]) {
+    g.strokeStyle = w === 'ji' ? '#3a2a1a' : pole; g.lineWidth = 3; g.beginPath(); g.moveTo(15, 18); g.lineTo(15, longPole[w]); g.stroke();
+    g.beginPath();
+    if (w === 'guandao') { g.moveTo(15, -30); g.quadraticCurveTo(30, -38, 26, -52); g.quadraticCurveTo(20, -42, 13, -44); g.closePath(); fill(steel); }
+    else if (w === 'bigblade') { g.moveTo(15, -26); g.quadraticCurveTo(28, -30, 24, -46); g.lineTo(13, -38); g.closePath(); fill(steel); }
+    else if (w === 'ji') { g.moveTo(15, -48); g.lineTo(12, -34); g.lineTo(18, -34); g.closePath(); fill(steel); g.beginPath(); g.moveTo(16, -36); g.quadraticCurveTo(28, -40, 26, -28); g.quadraticCurveTo(22, -32, 16, -31); fill(steel); g.beginPath(); g.moveTo(14, -36); g.quadraticCurveTo(2, -40, 4, -28); g.quadraticCurveTo(8, -32, 14, -31); fill(steel); }
+    else if (w === 'staff') { g.arc(15, -38, 5, 0, Math.PI * 2); g.strokeStyle = '#e0b020'; g.lineWidth = 2.5; g.stroke(); }
+    else { g.moveTo(15, -34); g.lineTo(11, -24); g.lineTo(19, -24); g.closePath(); fill('#9aa0a8'); }
+  } else if (w === 'saber') {
+    g.beginPath(); g.moveTo(14, 10); g.quadraticCurveTo(24, -2, 22, -20); g.quadraticCurveTo(18, -6, 12, 6); g.closePath(); fill(steel);
+  } else if (w === 'bow') {
+    g.strokeStyle = '#6b4a2a'; g.lineWidth = 2.5; g.beginPath(); g.arc(12, 4, 16, -1.2, 1.2); g.stroke();
+    g.strokeStyle = '#ddd'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(12 + Math.cos(-1.2) * 16, 4 + Math.sin(-1.2) * 16); g.lineTo(12 + Math.cos(1.2) * 16, 4 + Math.sin(1.2) * 16); g.stroke();
+  }
+  g.fillStyle = '#2a1c14'; g.fillRect(-7, 13, 5, 9); g.fillRect(2, 13, 5, 9);
+  g.beginPath(); g.moveTo(-10, -2); g.lineTo(10, -2); g.lineTo(14, 16); g.lineTo(-14, 16); g.closePath(); fill(L.robe);
+  g.strokeStyle = L.trim; g.lineWidth = 2.2; g.beginPath(); g.moveTo(-6, -2); g.lineTo(2, 8); g.moveTo(-12, 8); g.lineTo(12, 8); g.stroke();
+  if (L.studs) { g.fillStyle = L.trim; for (let i = -1; i <= 1; i++) { g.beginPath(); g.arc(i * 6, 3, 2.2, 0, Math.PI * 2); g.fill(); } }
+  g.beginPath(); g.arc(14, 10, 3.2, 0, Math.PI * 2); fill(L.skin);
+  g.beginPath(); g.arc(-13, 9, 3.2, 0, Math.PI * 2); fill(L.skin);
+  if (w === 'fan') {
+    g.save(); g.translate(-15, 2); g.rotate(-0.35);
+    g.beginPath(); g.ellipse(0, -10, 7, 11, 0, 0, Math.PI * 2); fill('#ffffff');
+    g.strokeStyle = '#b9b2a0'; g.lineWidth = 0.8; for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(0, 0); g.lineTo(i * 3, -19); g.stroke(); }
+    g.restore();
+  } else if (w === 'gourd') {
+    g.beginPath(); g.arc(-15, 4, 5, 0, Math.PI * 2); fill('#c9a227'); g.beginPath(); g.arc(-15, -4, 3.4, 0, Math.PI * 2); fill('#c9a227');
+  } else if (w === 'paper') {
+    g.beginPath(); g.rect(-20, -8, 8, 13); fill('#f3e0a0'); g.strokeStyle = '#b3261e'; g.lineWidth = 1; g.beginPath(); g.moveTo(-18, -5); g.lineTo(-14, -5); g.moveTo(-16, -6); g.lineTo(-16, 2); g.stroke();
+  } else if (w === 'shield') {
+    g.beginPath(); g.ellipse(-12, 4, 9, 12, 0, 0, Math.PI * 2); fill(L.sc); g.beginPath(); g.arc(-12, 4, 3, 0, Math.PI * 2); fill('#d4a017');
+  }
+  g.beginPath(); g.arc(0, -12, 12, 0, Math.PI * 2); fill(L.skin);
+  g.fillStyle = '#1c1712'; g.beginPath(); g.arc(-4.2, -12, 1.6, 0, Math.PI * 2); g.arc(4.2, -12, 1.6, 0, Math.PI * 2); g.fill();
+  if (L.brow) { g.strokeStyle = '#1c1712'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(-7, -16); g.lineTo(-2, -15); g.moveTo(7, -16); g.lineTo(2, -15); g.stroke(); }
+  g.fillStyle = 'rgba(230,90,80,0.35)'; g.beginPath(); g.arc(-7, -8, 2.2, 0, Math.PI * 2); g.arc(7, -8, 2.2, 0, Math.PI * 2); g.fill();
+  if (L.beard === 'long') { g.beginPath(); g.moveTo(-6, -5); g.quadraticCurveTo(0, -2, 6, -5); g.quadraticCurveTo(5, 8, 0, 14); g.quadraticCurveTo(-5, 8, -6, -5); fill(L.bc); }
+  else if (L.beard === 'goatee') { g.beginPath(); g.moveTo(-2, -3); g.lineTo(2, -3); g.lineTo(0, 3); g.closePath(); fill(L.bc); }
+  else if (L.beard === 'short') { g.beginPath(); g.moveTo(-6, -5); g.quadraticCurveTo(0, -1, 6, -5); g.quadraticCurveTo(3, 1, 0, 2); g.quadraticCurveTo(-3, 1, -6, -5); fill(L.bc); }
+  g.beginPath();
+  const H = L.hat, hc = L.hc;
+  if (H === 'cap') { g.arc(0, -14, 12.5, Math.PI * 1.02, Math.PI * 1.98); g.lineTo(11, -16); g.lineTo(-11, -16); g.closePath(); fill(hc); g.beginPath(); g.moveTo(9, -20); g.quadraticCurveTo(18, -18, 16, -8); g.lineTo(13, -14); fill(hc); }
+  else if (H === 'lunjin') { g.moveTo(-9, -20); g.lineTo(-7, -30); g.lineTo(7, -30); g.lineTo(9, -20); g.closePath(); fill(hc); g.beginPath(); g.moveTo(-8, -22); g.quadraticCurveTo(-16, -18, -14, -8); g.moveTo(8, -22); g.quadraticCurveTo(16, -18, 14, -8); g.strokeStyle = hc; g.lineWidth = 2; g.stroke(); }
+  else if (H === 'plume' || H === 'helm') { g.arc(0, -14, 12.8, Math.PI, 0); g.lineTo(-12.8, -14); g.closePath(); fill(hc); g.beginPath(); g.moveTo(-3, -27); g.lineTo(0, -33); g.lineTo(3, -27); fill(H === 'plume' ? '#d4a017' : '#b3261e'); }
+  else if (H === 'band') { g.rect(-12, -21, 24, 5); fill(hc); g.beginPath(); g.moveTo(11, -19); g.lineTo(19, -15); g.lineTo(17, -12); g.lineTo(10, -16); fill(hc); }
+  else if (H === 'taoist') { g.moveTo(-7, -21); g.lineTo(-5, -29); g.lineTo(5, -29); g.lineTo(7, -21); g.closePath(); fill(hc); }
+  else if (H === 'tall') { g.moveTo(-6, -22); g.lineTo(-4, -36); g.lineTo(4, -36); g.lineTo(6, -22); g.closePath(); fill(hc); g.beginPath(); g.arc(0, -14, 12.5, Math.PI * 1.1, Math.PI * 1.9); g.strokeStyle = L.bc || '#ccc'; g.lineWidth = 3; g.stroke(); }
+  else if (H === 'fur') { g.ellipse(0, -21, 13, 6, 0, Math.PI, 0); g.closePath(); fill(hc); g.beginPath(); g.rect(-13, -22, 26, 4); fill(hc); }
+  g.globalAlpha = 1;
+}
+const chibiCache = new Map();
+function drawPerson(id, x, y, r, flip, ring) {
+  const L = LOOK[id]; if (!L) return false;
+  const sc = Math.max(0.55, r / 12 * 0.66), key = id + '|' + sc.toFixed(2) + '|' + DPR;
+  let c = chibiCache.get(key);
+  if (!c) {
+    const W0 = 76, H0 = 92, ox = 36, oy = 64;
+    c = document.createElement('canvas'); c.width = Math.ceil(W0 * sc * DPR); c.height = Math.ceil(H0 * sc * DPR);
+    const g = c.getContext('2d'); g.scale(sc * DPR, sc * DPR); g.translate(ox, oy); chibi(g, L);
+    c.ox = ox * sc; c.oy = oy * sc; c.w = W0 * sc; c.h = H0 * sc; chibiCache.set(key, c);
+  }
+  if (ring) { ctx.strokeStyle = ring; ctx.lineWidth = ring === '#e0a020' ? 4 : 2.5; ctx.beginPath(); ctx.ellipse(x, y + 14 * sc, 16 * sc, 5 * sc, 0, 0, Math.PI * 2); ctx.stroke(); }
+  const dy = y - 4 * sc;
+  if (flip) { ctx.save(); ctx.translate(x, dy); ctx.scale(-1, 1); ctx.drawImage(c, -c.ox, -c.oy, c.w, c.h); ctx.restore(); }
+  else ctx.drawImage(c, x - c.ox, dy - c.oy, c.w, c.h);
+  return true;
+}
 function drawSprite(ch, color, r, x, y, ring) {
   const c = sprite(ch, color, r, ring);
   ctx.drawImage(c, x - c.half, y - c.half, c.width / DPR, c.height / DPR);
@@ -1102,19 +1205,20 @@ function render() {
   for (const e of G.enemies) {
     if (!inView(e.x, e.y, 40)) continue;
     if (e.state === 'wind') { ctx.strokeStyle = '#a33b20'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + e.cdx * 120, e.y + e.cdy * 120); ctx.stroke(); }
-    drawSprite(e.type.ch, e.type.color, e.r, e.x, e.y, e.type.elite || e.type.boss ? '#1c1712' : undefined);
-    if (e.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill(); }
+    if (!drawPerson(e.typeId, e.x, e.y, e.r, p.x < e.x, e.type.boss ? '#4a2a6a' : e.type.elite ? '#b3261e' : null)) drawSprite(e.type.ch, e.type.color, e.r, e.x, e.y, e.type.elite || e.type.boss ? '#1c1712' : undefined);
+    if (e.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill(); }
     if (e.stun > 0) { ctx.fillStyle = '#2b5d8a'; ctx.font = `700 12px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('晕', e.x, e.y - e.r - 4); }
     if (e.type.elite) { const w = 50; ctx.fillStyle = '#2a2118'; ctx.fillRect(e.x - w / 2, e.y - e.r - 12, w, 5); ctx.fillStyle = '#b3261e'; ctx.fillRect(e.x - w / 2, e.y - e.r - 12, w * Math.max(0, e.hp / e.maxHp), 5); }
   }
   // 亲兵
-  for (const f of G.followers) { const d = FOLLOWERS[f.id]; drawSprite(d.ch, d.color, 14, f.x, f.y, '#2f7d4a'); }
+  for (const f of G.followers) { const d = FOLLOWERS[f.id]; if (!drawPerson(f.id, f.x, f.y, 15, p.x < f.x, '#2f7d4a')) drawSprite(d.ch, d.color, 14, f.x, f.y, '#2f7d4a'); }
   // 藤牌
   for (const w of G.weapons) if (w.id === 'shield' && w.pos) for (const s of w.pos) drawSprite('牌', '#8a6d3b', 13, s.x, s.y);
   // 玩家
-  if (!(p.iframes > 0 && Math.floor(G.t * 20) % 2 === 0) || G.dash) {
+  { ctx.globalAlpha = p.iframes > 0 && !G.dash && Math.floor(G.t * 20) % 2 === 0 ? 0.45 : 1;
     ctx.strokeStyle = 'rgba(42,33,24,0.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + p.fx * 26, p.y + p.fy * 26); ctx.stroke();
-    drawSprite(G.hero.ch, G.hero.color, p.r + 2, p.x, p.y, '#1c1712');
+    if (!drawPerson(G.hero.id, p.x, p.y, p.r + 4, p.fx < -0.1, '#e0a020')) drawSprite(G.hero.ch, G.hero.color, p.r + 2, p.x, p.y, '#1c1712');
+    ctx.globalAlpha = 1;
   }
   // 投射物
   for (const s of G.shots) {
@@ -1367,7 +1471,7 @@ function showAuth(msg, ok) {
 }
 function showTitle() {
   G = null; pauseBtn.style.display = 'none'; skillBtn.style.display = 'none'; ov.dataset.screen = '';
-  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v0.6 · 黄巾之乱 / 虎牢关</div>
+  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v0.7 · 黄巾之乱 / 虎牢关</div>
     <div class="sub" id="stam" style="margin:0 0 4px;font-weight:700;color:#8f1d14">${staminaText()}</div>
     <button class="btn" data-act="select">出征</button>
     <button class="btn alt" data-act="camp">营帐（军功 ${save.merit}）</button>

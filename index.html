@@ -667,6 +667,40 @@ function drawMounted(id, x, y, dir, t, hs, pr) {
   ctx.beginPath(); ctx.moveTo(lx - 4 * hs, ly - 1); ctx.lineTo(lx + 4 * hs, ly - 1); ctx.lineTo(lx + dir * 3 * hs + 2 * hs, ly + 7 * hs); ctx.lineTo(lx + dir * 3 * hs - 3 * hs, ly + 7 * hs); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#2a1c14'; ctx.beginPath(); ctx.ellipse(lx + dir * 3 * hs + dir * 1.5 * hs, ly + 8 * hs, 3.2 * hs, 1.8 * hs, 0, 0, Math.PI * 2); ctx.fill();
 }
+const FOODS = {
+  hubing: { text: '胡饼 +血' }, zhirou: { text: '炙肉 +血' }, shufan: { text: '黍饭 +血' },
+  zhuojiu: { text: '浊酒 +血 +士气', morale: 20 }, zao: { text: '红枣 +血' },
+};
+function drawFood(k, x, y) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = 'rgba(42,33,24,0.25)'; ctx.beginPath(); ctx.ellipse(0, 11, 11, 3, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,240,180,0.5)'; ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#1c1712'; ctx.lineWidth = 1.4;
+  const f = (c) => { ctx.fillStyle = c; ctx.fill(); ctx.stroke(); };
+  if (k === 'hubing') {
+    ctx.beginPath(); ctx.ellipse(0, 2, 11, 7, 0, 0, Math.PI * 2); f('#d9a35a');
+    ctx.beginPath(); ctx.ellipse(0, 1, 7, 4, 0, 0, Math.PI * 2); ctx.fillStyle = '#c48a3c'; ctx.fill();
+    ctx.fillStyle = '#fff6dc'; for (const [a, b] of [[-5, 0], [-2, 3], [2, -1], [5, 2], [0, 4], [-3, -2]]) { ctx.beginPath(); ctx.ellipse(a, b, 1, 0.6, 0.5, 0, Math.PI * 2); ctx.fill(); }
+  } else if (k === 'zhirou') {
+    ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-12, 9); ctx.lineTo(12, -9); ctx.stroke(); ctx.strokeStyle = '#1c1712'; ctx.lineWidth = 1.4;
+    for (const t of [-0.45, 0, 0.45]) { ctx.beginPath(); ctx.ellipse(t * 18, -t * 13, 4.5, 3.6, -0.6, 0, Math.PI * 2); f('#8a3a1a'); }
+    ctx.strokeStyle = 'rgba(255,220,160,0.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-9, 4); ctx.lineTo(-7, 3); ctx.moveTo(-1, -1); ctx.lineTo(1, -2); ctx.stroke();
+  } else if (k === 'shufan') {
+    ctx.beginPath(); ctx.arc(0, -1, 7.5, Math.PI, 0); f('#f0dc8a');
+    ctx.fillStyle = '#d9b84a'; for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(-5 + i * 1.7, -3 - (i % 2) * 2, 1, 0, Math.PI * 2); ctx.fill(); }
+    ctx.beginPath(); ctx.moveTo(-10, -1); ctx.lineTo(10, -1); ctx.quadraticCurveTo(9, 9, 0, 9); ctx.quadraticCurveTo(-9, 9, -10, -1); f('#3a2a20');
+    ctx.strokeStyle = '#b3261e'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-8, 2); ctx.lineTo(8, 2); ctx.stroke();
+  } else if (k === 'zhuojiu') {
+    ctx.beginPath(); ctx.moveTo(-4, -10); ctx.lineTo(4, -10); ctx.lineTo(5, -7); ctx.quadraticCurveTo(11, -3, 9, 5); ctx.quadraticCurveTo(7, 10, 0, 10); ctx.quadraticCurveTo(-7, 10, -9, 5); ctx.quadraticCurveTo(-11, -3, -5, -7); ctx.closePath(); f('#6b4423');
+    ctx.fillStyle = '#b3261e'; ctx.fillRect(-5, -13, 10, 4); ctx.strokeRect(-5, -13, 10, 4);
+    ctx.fillStyle = '#efe0b8'; ctx.fillRect(-4, -2, 8, 8); ctx.strokeRect(-4, -2, 8, 8); ctx.fillStyle = '#1c1712'; ctx.font = `700 7px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('酒', 0, 4.5);
+  } else {
+    ctx.strokeStyle = '#3f7d3a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(0, -4); ctx.stroke(); ctx.strokeStyle = '#1c1712'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.ellipse(4, -10, 4, 2, 0.4, 0, Math.PI * 2); f('#4f9a4a');
+    for (const [a, b] of [[-5, 0], [5, 0], [0, 4], [-3, 7], [4, 7]]) { ctx.beginPath(); ctx.ellipse(a, b, 4, 5, 0, 0, Math.PI * 2); f('#a3241a'); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.arc(a - 1.3, b - 2, 1, 0, Math.PI * 2); ctx.fill(); }
+  }
+  ctx.restore();
+}
 function drawRattan(x, y, r, rot) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
   ctx.fillStyle = 'rgba(42,33,24,0.22)'; ctx.beginPath(); ctx.ellipse(2, r * 0.9, r * 0.9, r * 0.3, 0, 0, Math.PI * 2); ctx.fill();
@@ -824,7 +858,7 @@ function kill(e) {
   G.p.morale = Math.min(G.moraleNeed, G.p.morale + (ty.elite ? 20 : 1) * (1 + G.mods.morale));
   for (let i = 0; i < (ty.elite || ty.boss ? 16 : 4); i++) G.fx.push({ k: 'ink', x: e.x, y: e.y, vx: rand(-90, 90), vy: rand(-90, 90), r: rand(2, ty.elite ? 7 : 4), t: rand(0.4, 0.8) });
   if (ty.xp) G.gems.push({ x: e.x, y: e.y, v: ty.xp, kind: 'xp', mag: false });
-  if (!ty.elite && !ty.boss && Math.random() < 0.006) G.gems.push({ x: e.x + 10, y: e.y, kind: 'food', mag: false });
+  if (!ty.elite && !ty.boss && Math.random() < 0.006) G.gems.push({ x: e.x + 10, y: e.y, kind: 'food', food: pick(Object.keys(FOODS)), mag: false });
   if (ty.bomb) {
     G.fx.push({ k: 'ring', x: e.x, y: e.y, r: 0, R: 55, t: 0.3, T: 0.3, c: '#d0281c' }); sfx('explode');
     const p = G.p; if ((p.x - e.x) ** 2 + (p.y - e.y) ** 2 < (55 + p.r) ** 2) hurtPlayer(10);
@@ -1270,7 +1304,7 @@ function updateGems(dt) {
     if (d2 < (p.r + 8) ** 2) {
       g.gone = true;
       if (g.kind === 'xp') { gainXp(g.v); sfx('xp'); }
-      else if (g.kind === 'food') { p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.25); addText(p.x, p.y - 26, '粮草 +血', '#2f7d4a'); }
+      else if (g.kind === 'food') { const F = FOODS[g.food] || FOODS.hubing; p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.25); if (F.morale) p.morale = Math.min(G.moraleNeed, p.morale + F.morale); addText(p.x, p.y - 26, F.text, '#2f7d4a'); }
       else if (g.kind === 'star') { G.stars++; addText(p.x, p.y - 26, '获得将星', '#b8860b'); }
     }
   }
@@ -1427,7 +1461,7 @@ function render() {
   for (const g of G.gems) {
     if (!inView(g.x, g.y, 20)) continue;
     if (g.kind === 'xp') { ctx.fillStyle = g.big ? '#b3261e' : g.v >= 3 ? '#2b5d8a' : '#3f7d3a'; ctx.beginPath(); const s = g.big ? 9 : 4 + Math.min(4, g.v); ctx.moveTo(g.x, g.y - s); ctx.lineTo(g.x + s * 0.7, g.y); ctx.lineTo(g.x, g.y + s); ctx.lineTo(g.x - s * 0.7, g.y); ctx.fill(); }
-    else if (g.kind === 'food') drawSprite('粮', '#3f7d3a', 11, g.x, g.y);
+    else if (g.kind === 'food') drawFood(g.food || 'hubing', g.x, g.y - 3 + Math.sin(G.t * 4 + g.x) * 2);
     else drawSprite('星', '#b8860b', 13, g.x, g.y, '#fff1a8');
   }
   if (G.cart) { const C = G.cart, x = C.x, y = C.y;
@@ -1760,7 +1794,7 @@ function showAuth(msg, ok) {
 }
 function showTitle() {
   G = null; pauseBtn.style.display = 'none'; skillBtn.style.display = 'none'; ov.dataset.screen = '';
-  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v0.14 · 蜀线第一章 + 主线 3 场</div>
+  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v0.15 · 蜀线第一章 + 主线 3 场</div>
     <div class="sub" id="stam" style="margin:0 0 4px;font-weight:700;color:#8f1d14">${staminaText()}</div>
     <button class="btn" data-act="select">出征</button>
     <button class="btn alt" data-act="camp">营帐（军功 ${save.merit}）</button>

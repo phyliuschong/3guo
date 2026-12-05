@@ -699,7 +699,7 @@ function kill(e) {
   if (ty.xp) G.gems.push({ x: e.x, y: e.y, v: ty.xp, kind: 'xp', mag: false });
   if (!ty.elite && !ty.boss && Math.random() < 0.006) G.gems.push({ x: e.x + 10, y: e.y, kind: 'food', mag: false });
   if (ty.bomb) {
-    G.fx.push({ k: 'ring', x: e.x, y: e.y, r: 0, R: 55, t: 0.3, T: 0.3, c: '#d9822b' }); sfx('explode');
+    G.fx.push({ k: 'ring', x: e.x, y: e.y, r: 0, R: 55, t: 0.3, T: 0.3, c: '#d0281c' }); sfx('explode');
     const p = G.p; if ((p.x - e.x) ** 2 + (p.y - e.y) ** 2 < (55 + p.r) ** 2) hurtPlayer(10);
   }
   if (ty.elite) {
@@ -852,7 +852,7 @@ function updateWeapons(dt) {
         const ev = w.evo;
         w.t = wcd(ev ? 1.7 : 2.8 - L * 0.2);
         const R = (ev ? 230 : 105 + L * 15) * S.area, dmg = ev ? 40 : 10 + L * 5;
-        G.fx.push({ k: 'ring', x: p.x, y: p.y, r: 0, R, t: 0.3, T: 0.3, c: ev ? '#2b5d8a' : '#8f1d14' }); sfx('drum');
+        G.fx.push({ k: 'ring', x: p.x, y: p.y, r: 0, R, t: 0.3, T: 0.3, c: ev ? '#2b5d8a' : '#c9921a' }); sfx('drum');
         query(p.x, p.y, R, e => { const d = Math.hypot(e.x - p.x, e.y - p.y) || 1; hit(e, dmg, { kx: (e.x - p.x) / d * 260, ky: (e.y - p.y) / d * 260, stun: ev ? 1 : 0 }); });
         break;
       }
@@ -1073,7 +1073,7 @@ function updateShots(dt) {
     k.t -= dt;
     if (k.t <= 0 && !k.done) {
       k.done = true;
-      G.fx.push({ k: 'bolt', x: k.x, y: k.y, r: k.r, t: 0.25, T: 0.25, c: k.c });
+      G.fx.push({ k: 'bolt', x: k.x, y: k.y, r: k.r, t: 0.25, T: 0.25, c: k.player ? '#d0281c' : k.c });
       if (k.enemies) query(k.x, k.y, k.r, e => hit(e, k.dmg, { stun: 0.3 }));
       if (k.player && (p.x - k.x) ** 2 + (p.y - k.y) ** 2 < (k.r + p.r) ** 2) hurtPlayer(k.dmg);
       if (k.player) sfx('thunder');
@@ -1212,16 +1212,18 @@ function render() {
     if (!inView(z.x, z.y, z.r)) continue;
     const a = Math.min(1, z.life / 0.5);
     ctx.beginPath(); ctx.arc(z.x, z.y, z.fire ? z.r * fireScale() : z.r, 0, Math.PI * 2);
-    if (z.kind === 'fire') { ctx.fillStyle = `rgba(214,84,30,${0.35 * a})`; ctx.fill(); ctx.strokeStyle = `rgba(160,40,10,${0.6 * a})`; ctx.lineWidth = 2; ctx.stroke(); }
+    if (z.kind === 'fire') { ctx.fillStyle = `rgba(235,160,40,${0.32 * a})`; ctx.fill(); ctx.strokeStyle = `rgba(190,120,20,${0.65 * a})`; ctx.lineWidth = 2; ctx.stroke(); }
     else if (z.kind === 'trap') { ctx.fillStyle = `rgba(60,60,60,${0.18 * a})`; ctx.fill(); ctx.fillStyle = `rgba(40,40,40,${0.8 * a})`; for (let i = 0; i < 5; i++) { const aa = i * 1.26; ctx.fillRect(z.x + Math.cos(aa) * z.r * 0.6 - 2, z.y + Math.sin(aa) * z.r * 0.6 - 2, 4, 4); } }
     else { ctx.fillStyle = `rgba(30,110,80,${0.22 * a})`; ctx.fill(); }
   }
   // 落雷预警
   for (const k of G.strikes) {
     const prog = 1 - k.t / k.T;
+    const kc = k.player ? '#d0281c' : k.c;
     ctx.beginPath(); ctx.arc(k.x, k.y, k.r, 0, Math.PI * 2);
-    ctx.strokeStyle = k.c; ctx.globalAlpha = 0.8; ctx.lineWidth = 2; ctx.setLineDash([5, 5]); ctx.stroke(); ctx.setLineDash([]);
-    ctx.beginPath(); ctx.arc(k.x, k.y, k.r * prog, 0, Math.PI * 2); ctx.fillStyle = k.c; ctx.globalAlpha = 0.18; ctx.fill(); ctx.globalAlpha = 1;
+    if (k.player) { ctx.fillStyle = kc; ctx.globalAlpha = 0.12; ctx.fill(); }
+    ctx.strokeStyle = kc; ctx.globalAlpha = 0.85; ctx.lineWidth = k.player ? 2.5 : 2; ctx.setLineDash([5, 5]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(k.x, k.y, k.r * prog, 0, Math.PI * 2); ctx.fillStyle = kc; ctx.globalAlpha = k.player ? 0.28 : 0.18; ctx.fill(); ctx.globalAlpha = 1;
   }
   for (const L of G.lanes) {
     const prog = 1 - L.t / L.T;
@@ -1280,6 +1282,22 @@ function render() {
     else if (f.k === 'txt') { ctx.fillStyle = f.c; ctx.globalAlpha = Math.min(1, f.t * 2); ctx.font = `700 15px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(f.s, f.x, f.y); ctx.globalAlpha = 1; }
   }
   ctx.restore();
+  // Boss 方向箭头（Boss 不在屏幕上时）
+  if (G.boss && !G.boss.dead) {
+    const sx = G.boss.x - camx, sy = G.boss.y - camy, m = 10;
+    if (sx < -m || sx > W + m || sy < -m || sy > H + m) {
+      const cx = W / 2, cy = H / 2, dx = sx - cx, dy = sy - cy, ang = Math.atan2(dy, dx);
+      const padT = 175 + safeTop, padB = 120, padX = 30;
+      const kx = dx ? Math.abs((dx > 0 ? W - padX - cx : cx - padX) / dx) : Infinity;
+      const ky = dy ? (dy > 0 ? (H - padB - cy) / dy : (padT - cy) / dy) : Infinity;
+      const k = Math.min(kx, Math.abs(ky)), ax = cx + dx * k, ay = cy + dy * k;
+      const pulse = 1 + 0.12 * Math.sin(G.t * 8);
+      ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang); ctx.scale(pulse, pulse);
+      ctx.fillStyle = '#7a2fb0'; ctx.strokeStyle = '#fff3d6'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -11); ctx.lineTo(-3, 0); ctx.lineTo(-8, 11); ctx.closePath(); ctx.stroke(); ctx.fill();
+      ctx.restore();
+    }
+  }
   // 风
   if (G.windT > 0) { ctx.strokeStyle = 'rgba(43,93,138,0.25)'; ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i < 14; i++) { const y = (hash(i, 3) * H + G.t * 40) % H, x = ((hash(i, 7) * W + G.t * 400 * (i % 2 ? 1 : 0.7)) % (W + 200)) - 100; ctx.moveTo(x, y); ctx.lineTo(x + 70, y); } ctx.stroke(); }
   if (G.stormT > 0) { ctx.fillStyle = 'rgba(30,30,60,0.12)'; ctx.fillRect(0, 0, W, H); }
@@ -1509,7 +1527,7 @@ function showAuth(msg, ok) {
 }
 function showTitle() {
   G = null; pauseBtn.style.display = 'none'; skillBtn.style.display = 'none'; ov.dataset.screen = '';
-  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v0.8 · 黄巾之乱 / 虎牢关</div>
+  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v0.9 · 黄巾之乱 / 虎牢关</div>
     <div class="sub" id="stam" style="margin:0 0 4px;font-weight:700;color:#8f1d14">${staminaText()}</div>
     <button class="btn" data-act="select">出征</button>
     <button class="btn alt" data-act="camp">营帐（军功 ${save.merit}）</button>

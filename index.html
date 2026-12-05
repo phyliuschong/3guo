@@ -66,7 +66,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.21';
+const GAME_VERSION = '0.22';
 let pendingUpdate = null;
 const SPEED = Math.max(0.1, Math.min(20, parseFloat(qs.get('speed')) || 1));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -2008,7 +2008,11 @@ function showTitle() {
 }
 let selHero = 'guan', selStage = 'shu1', selMsg = '', selLine = 'shu';
 function heroOpen(h) { return !h.locked || save.unlocked[h.id]; }
-function stageOpen(st) { return !st.need || save.cleared[st.need] || save.cleared[st.id]; }
+// 主线需要副线进度：副线（蜀魏吴群雄任一条）最远通关到第 (难度-2) 关
+const mainReq = st => st.line === 'main' ? Math.max(0, (st.lv || 10) - 2) : 0;
+function sideBest() { let b = 0; for (const k in save.cleared) { const t = STAGES[k]; if (t && t.line !== 'main' && save.cleared[k]) b = Math.max(b, t.no); } return b; }
+function stageOpen(st) { return save.cleared[st.id] || ((!st.need || save.cleared[st.need]) && sideBest() >= mainReq(st)); }
+function lockWhy(st) { return st.need && !save.cleared[st.need] ? `先通关「${STAGES[st.need].name}」` : `副线（蜀魏吴群雄任一条）先打到第 ${mainReq(st)} 关，目前 ${sideBest()} 关`; }
 function showSelect() {
   const card = h => heroOpen(h) ? `<button class="card ${selHero === h.id ? 'sel' : ''}" data-act="hero" data-id="${h.id}"><span class="icon" style="background:${h.color};color:#fff">${h.ch}</span><span><span class="ct">${h.name}</span><span class="tag">${WEAPONS[h.weapon].name}　熟练 Lv ${save.heroes[h.id].lvl}</span>
     <div class="cd">生命 ${h.hp}　${h.passive}<br>绝技「${h.skill}」：${h.skillDesc}</div></span></button>`
@@ -2017,11 +2021,11 @@ function showSelect() {
   const lock = (icon, name, tag, cd) => `<div class="card" style="opacity:.5;cursor:default"><span class="icon">${icon}</span><span><span class="ct">${name}</span><span class="tag">${tag}</span><div class="cd">${cd}</div></span></div>`;
   const scard = (name, i) => { const st = byNo[i + 1];
     if (!st) return lock(i + 1, name, '制作中', '后续版本开放');
-    if (!stageOpen(st)) return lock(i + 1, name, '未开放', `先通关「${STAGES[st.need].name}」`);
+    if (!stageOpen(st)) return lock(i + 1, name, '未开放', lockWhy(st));
     return `<button class="card ${selStage === st.id ? 'sel' : ''}" data-act="stage" data-id="${st.id}"><span class="icon">${st.no}</span><span><span class="ct">${st.name}</span><span class="tag">${st.year}　难度 ${st.lv}${save.cleared[st.id] ? '　已通关' : ''}</span><div class="cd">${st.goal}</div></span></button>`; };
   const ltabs = [['main', '主线'], ...Object.entries(FACTIONS).map(([k, f]) => [k, f.name])].map(([k, n]) => `<button class="btn ${selLine === k ? '' : 'alt'}" style="margin:0;padding:7px 4px;font-size:15px" data-act="line" data-id="${k}">${n}</button>`).join('');
   let lbody;
-  if (selLine === 'main') lbody = `<div class="small" style="margin:2px 0 6px">三国各大战役，主要掉落套装。</div>` + MAINLINE.map(scard).join('');
+  if (selLine === 'main') lbody = `<div class="small" style="margin:2px 0 6px">三国各大战役，主要掉落套装。每场要求副线（蜀魏吴群雄任一条）打到「难度 − 2」关。</div>` + MAINLINE.map(scard).join('');
   else { const f = FACTIONS[selLine], lineSt = Object.values(STAGES).filter(x => x.line === selLine);
     lbody = `<div class="small" style="margin:2px 0 6px">${f.name}线 100 关，起始武将：${f.start}。每章第 10 关解锁一名武将。</div>` +
     f.ch.map(([n, hero], i) => { const chSt = lineSt.filter(x => x.no > i * 10 && x.no <= i * 10 + 10);
@@ -2029,7 +2033,7 @@ function showSelect() {
       const done = chSt.filter(x => save.cleared[x.id]).length;
       return `<div class="ct" style="margin:8px 0 4px">第${'一二三四五六七八九十'[i]}章 ${n}　<span class="tag">${done}/10　章末解锁：${hero}</span></div>` + chSt.map(st => {
         const tag = { normal: '', elite: '　精英', final: '　大战' }[st.type] || '';
-        if (!stageOpen(st)) return lock(st.no, st.name, '未开放' + tag, `先通关「${STAGES[st.need].name}」`);
+        if (!stageOpen(st)) return lock(st.no, st.name, '未开放' + tag, lockWhy(st));
         return `<button class="card ${selStage === st.id ? 'sel' : ''}" data-act="stage" data-id="${st.id}"><span class="icon">${st.no}</span><span><span class="ct">${st.name}</span><span class="tag">${(st.len / 60)} 分钟${tag}　难度 ${st.lv}${save.cleared[st.id] ? '　已通关' : ''}</span><div class="cd">${st.goal}</div></span></button>`; }).join(''); }).join(''); }
   if (!heroOpen(HEROES[selHero])) selHero = 'guan';
   if (!stageOpen(STAGES[selStage])) selStage = 'shu1';

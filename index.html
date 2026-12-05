@@ -66,7 +66,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.22';
+const GAME_VERSION = '0.23';
 let pendingUpdate = null;
 const SPEED = Math.max(0.1, Math.min(20, parseFloat(qs.get('speed')) || 1));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -78,7 +78,7 @@ const RUN_LEN = 600; // 10 分钟
 // ====================== 存档 ======================
 const SAVE_KEY = 'sgss_save_v1';
 function defSave() { return { merit: 0, talents: { jiang: 0, bing: 0, mou: 0, liang: 0 }, runs: 0, wins: 0, best: 0, codex: {},
-  heroes: { guan: { xp: 0, lvl: 1, pts: 0, tech: {} }, zhuge: { xp: 0, lvl: 1, pts: 0, tech: {} }, lvbu: { xp: 0, lvl: 1, pts: 0, tech: {} }, zhangfei: { xp: 0, lvl: 1, pts: 0, tech: {} } },
+  heroes: { guan: { xp: 0, lvl: 1, pts: 0, tech: {} }, zhuge: { xp: 0, lvl: 1, pts: 0, tech: {} }, lvbu: { xp: 0, lvl: 1, pts: 0, tech: {} }, zhangfei: { xp: 0, lvl: 1, pts: 0, tech: {} }, liubei: { xp: 0, lvl: 1, pts: 0, tech: {} } },
   unlocked: {}, cleared: {}, mute: false, stamina: 50, staminaT: 0,
   inv: [], equip: { weapon: null, helm: null, armor: null, boots: null, relic: null }, nextId: 1, enh: { weapon: 0, helm: 0, armor: 0, boots: 0, relic: 0 } }; }
 function normalizeSave(s) {
@@ -247,11 +247,15 @@ const HEROES = {
   zhangfei: { id: 'zhangfei', name: '张飞', ch: '飞', color: '#2a2a2a', hp: 140, speed: 148, weapon: 'shemao', locked: true,
     passive: '燕人：生命低于 50% 时伤害 +25%', skill: '喝断长坂桥', skillDesc: '一声怒吼，附近敌人全被震退并眩晕 2 秒',
     followerCap: 2, followerDmg: 1, cdMul: 1, stratMul: 1, unlockText: '打通蜀线第 10 关「广宗决战」后解锁' },
+  liubei: { id: 'liubei', name: '刘备', ch: '备', color: '#c9a227', hp: 115, speed: 148, weapon: 'shuanggu', locked: true,
+    passive: '仁德：亲兵上限 +1，每秒回复 0.5 生命', skill: '桃园结义', skillDesc: '回复 25% 生命，8 秒内关羽、张飞的虚影随身作战',
+    followerCap: 3, followerDmg: 1, cdMul: 1, stratMul: 1, unlockText: '打通蜀线第 20 关「讨董决战」后解锁' },
 };
 
 const WEAPONS = {
   blade: { name: '青龙偃月刀', ch: '刀', hero: 'guan', desc: l => l >= 3 ? `前后横斩，伤害 ${14 + l * 6}` : `向前方半月横斩，伤害 ${14 + l * 6}` },
   halberd: { name: '方天画戟', ch: '戟', hero: 'lvbu', desc: l => `环身横扫一周，伤害 ${22 + l * 8}` },
+  shuanggu: { name: '双股剑', ch: '剑', hero: 'liubei', desc: l => `向最近的敌人左右各挥一剑，每剑伤害 ${9 + l * 4 + (l >= 5 ? 8 : 0)}${l >= 3 ? '，并回身挥剑' : ''}` },
   shemao: { name: '丈八蛇矛', ch: '矛', hero: 'zhangfei', desc: l => `向前方长距离突刺，贯穿一条线上的敌人，伤害 ${16 + l * 6}${l >= 5 ? '，三向突刺' : l >= 3 ? '，双向突刺' : ''}` },
   fan: { name: '羽扇', ch: '扇', hero: 'zhuge', desc: l => `扇出 ${1 + Math.floor((l + 1) / 2)} 道追踪风刃，命中减速` },
   xbow: { name: '连弩', ch: '弩', desc: l => `向最近的敌人扇形连射 ${2 + l} 箭` },
@@ -314,6 +318,11 @@ const ITEMS = {
   liankai: { name: '兽面连环铠', ch: '铠', slot: 'armor', src: 'lvbu', set: 'feijiang', stats: { hp: 0.12, armor: 2 } },
   chituan: { name: '赤兔宝鞍', ch: '鞍', slot: 'boots', src: 'lvbu', set: 'feijiang', stats: { speed: 0.09, morale: 0.1 } },
   shiman: { name: '狮蛮宝带', ch: '带', slot: 'relic', src: 'lvbu', stats: { dmg: 0.08, hp: 0.05 } },
+  // 蜀线第二章（副线掉宝物）
+  duyin: { name: '督邮印绶', ch: '印', slot: 'relic', src: 'duyou', stats: { xp: 0.08, pickup: 0.08 } },
+  langfu: { name: '乌桓狼符', ch: '符', slot: 'relic', src: 'zhangchun', stats: { speed: 0.04, morale: 0.1 } },
+  qixing: { name: '七星宝刀', ch: '刀', slot: 'relic', src: 'dongzhuo', stats: { dmg: 0.1, cd: -0.04 } },
+  dzjia: { name: '董卓锦袍', ch: '袍', slot: 'armor', src: 'dongzhuo', stats: { hp: 0.12, regen: 0.4 } },
   // 先登（界桥 麴义）
   xdnu: { name: '先登强弩', ch: '弩', slot: 'weapon', src: 'xiandeng', set: 'xiandeng', stats: { dmg: 0.08, cd: -0.03 } },
   xdzhou: { name: '先登铁胄', ch: '胄', slot: 'helm', src: 'xiandeng', set: 'xiandeng', stats: { hp: 0.06, armor: 1 } },
@@ -338,9 +347,9 @@ const ITEMS = {
 save = normalizeSave(save);
 const STATNAME = { dmg: '伤害', cd: '冷却', area: '范围', hp: '生命', armor: '护甲', speed: '移速', xp: '经验', pickup: '拾取', regen: '回血/秒', morale: '士气获取' };
 const DROP = { bao: 0.4, liang: 0.4, jiao: 0.75, hua: 0.4, hu: 0.4, lvbu: 0.75, huaboss: 0.75, chengyuanzhi: 0.4, dengmao: 0.4, bocai: 0.4, liangboss: 0.75,
-  quyiboss: 0.75, wenchou: 0.4, yanliang: 0.4, wenchouboss: 0.75, zhangliao: 0.4, gaoshun: 0.4, chengong: 0.4, hucheer: 0.4, zhangxiu: 0.75, chunyu: 0.4, zhanghe: 0.4, yuanshao: 0.75, xiahouen: 0.4, caochun: 0.75 };
+  quyiboss: 0.75, wenchou: 0.4, yanliang: 0.4, wenchouboss: 0.75, zhangliao: 0.4, gaoshun: 0.4, chengong: 0.4, hucheer: 0.4, zhangxiu: 0.75, chunyu: 0.4, zhanghe: 0.4, yuanshao: 0.75, xiahouen: 0.4, caochun: 0.75, duyou: 0.35, zhangchun: 0.4, lijue: 0.4, guosi: 0.4, dongzhuo: 0.75 };
 const DROPPOOL = { huaboss: 'hua', liangboss: 'liang', quyiboss: 'xiandeng', wenchou: 'hebei', yanliang: 'hebei', wenchouboss: 'hebei', chunyu: 'hebei', zhanghe: 'hebei', yuanshao: 'hebei',
-  zhangliao: 'xianzhen', gaoshun: 'xianzhen', chengong: 'xianzhen', hucheer: 'hua', zhangxiu: 'hua', xiahouen: 'hubao', caochun: 'hubao' };
+  zhangliao: 'xianzhen', gaoshun: 'xianzhen', chengong: 'xianzhen', hucheer: 'hua', zhangxiu: 'hua', xiahouen: 'hubao', caochun: 'hubao', lijue: 'hua', guosi: 'hua' };
 const SETS = {
   taiping: { name: '太平道', d2: '冷却 -6%', d4: '每 5 秒召雷轰击附近敌人（与太平要术叠加时雷更强）', b2: { cd: -0.06 } },
   xiliang: { name: '西凉', d2: '移速 +8%', d4: '放完绝技后 4 秒内伤害 +30%', b2: { speed: 0.08 } },
@@ -434,6 +443,19 @@ TECH.zhangfei = [
     { id: 'f_jiu', name: '酒后', max: 2, desc: r => `燕人加成再 +${15 * r}%` },
     { id: 'f_wan', name: '万人敌', max: 1, desc: () => '每击杀一名敌人回复 0.3 生命' },
     { id: 'f_meng', name: '猛张飞', max: 1, desc: () => '受伤时震退身边敌人并造成伤害' }] }];
+TECH.liubei = [
+  { branch: '兵器', nodes: [
+    { id: 'd_jian', name: '双股剑锋', max: 3, desc: r => `双股剑伤害 +${15 * r}%` },
+    { id: 'd_fan', name: '回身剑', max: 1, desc: () => '一开始就会回身挥剑' },
+    { id: 'd_kuai', name: '快剑', max: 1, desc: () => '出剑冷却 -20%' }] },
+  { branch: '绝技', nodes: [
+    { id: 'd_tao', name: '结义', max: 2, desc: r => `桃园结义持续 +${2 * r} 秒` },
+    { id: 'd_xiong', name: '三兄弟', max: 1, desc: () => '关张虚影伤害 +50%' },
+    { id: 'd_ren', name: '仁君', max: 1, desc: () => '士气只需 75 即可释放绝技' }] },
+  { branch: '仁德', nodes: [
+    { id: 'd_de', name: '仁德', max: 2, desc: r => `每秒回血再 +${0.5 * r}` },
+    { id: 'd_min', name: '民心', max: 1, desc: () => '吃食物的回复效果翻倍' },
+    { id: 'd_huang', name: '皇叔', max: 1, desc: () => '亲兵上限再 +1' }] }];
 function heroNeed(l) { return 120 + l * 100; }
 function gainHeroXp(id, v) {
   const h = save.heroes[id]; let up = 0; h.xp += v;
@@ -508,6 +530,15 @@ const ETYPES = {
   cdun: { name: '曹军盾兵', ch: '盾', color: '#3a3a40', hp: 55, speed: 40, dmg: 11, r: 15, xp: 3, armorMul: 0.5 },
   xiahouen: { name: '夏侯恩', ch: '恩', color: '#2a3a4a', hp: 550, speed: 66, dmg: 15, r: 21, xp: 20, elite: true, charger: true },
   caochun: { name: '曹纯', ch: '纯', color: '#1c1c22', hp: 5500, speed: 84, dmg: 21, r: 28, xp: 0, boss: true, charger: true, dashMul: 6 },
+  // 蜀线第二章
+  pan: { name: '叛军', ch: '叛', color: '#7a4a3a', hp: 12, speed: 58, dmg: 9, r: 12, xp: 1 },
+  wuhuan: { name: '乌桓骑兵', ch: '桓', color: '#6a5a3a', hp: 20, speed: 80, dmg: 12, r: 14, xp: 2, charger: true, mounted: true },
+  feixiong: { name: '飞熊军', ch: '熊', color: '#3a2a1a', hp: 60, speed: 44, dmg: 13, r: 15, xp: 3, armorMul: 0.45 },
+  duyou: { name: '督邮', ch: '邮', color: '#6a5a7a', hp: 300, speed: 62, dmg: 10, r: 20, xp: 15, elite: true },
+  zhangchun: { name: '张纯', ch: '纯', color: '#7a3a2a', hp: 650, speed: 66, dmg: 15, r: 21, xp: 20, elite: true, charger: true },
+  lijue: { name: '李傕', ch: '傕', color: '#5a3a2a', hp: 800, speed: 72, dmg: 17, r: 22, xp: 25, elite: true, charger: true, dashMul: 5 },
+  guosi: { name: '郭汜', ch: '汜', color: '#4a4a2a', hp: 800, speed: 58, dmg: 15, r: 22, xp: 25, elite: true, volley: true },
+  dongzhuo: { name: '董卓', ch: '董', color: '#5a2a1a', hp: 6000, speed: 40, dmg: 22, r: 32, xp: 0, boss: true },
   clone: { name: '张角幻影', ch: '角', color: '#9a8ab0', hp: 120, speed: 70, dmg: 10, r: 24, xp: 1 },
 };
 const STAGES = {
@@ -590,6 +621,24 @@ const SHU1 = [
 ];
 SHU1.forEach((st, i) => { Object.assign(st, { line: 'shu', no: i + 1, lv: i + 1, idx: `蜀线 · 第 ${i + 1} 关`, year: '184 年', bg: '#e9dcbc', grass: 'rgba(90,70,40,0.28)', ring: 'li', ringText: '黄巾军包围了你', elites: st.elites || [], need: i ? SHU1[i - 1].id : undefined });
   if (!st.win) st.win = ['', '']; STAGES[st.id] = st; });
+const panW = (lv) => tm => { const w = [['pan', 10]]; if (tm > 1) w.push(['wuhuan', 2 + lv]); if (tm > 2) w.push(['gong', 2]); if (lv >= 1 && tm > 3) w.push(['xdun', 1.2 + lv * 0.3]); return w; };
+const xlW = (lv) => tm => { const w = [['xl', 10]]; if (tm > 1.2) w.push(['tie', 2.5 + lv * 0.5]); if (tm > 2) w.push(['gong', 2.5]); if (tm > 3) w.push(['xdun', 1.4 + lv * 0.3]); if (lv >= 2 && tm > 4) w.push(['feixiong', 1 + lv * 0.3]); return w; };
+const SHU2 = [
+  { id: 'shu11', name: '鞭打督邮', type: 'elite', len: 300, weights: panW(0), rings: [120], target: { at: 100, id: 'duyou', escort: 'pan', n: 10 }, goal: '捉住督邮', win: ['鞭打督邮！', '张飞把督邮绑在桩上一顿好打。'], fail: '督邮逃走了。', year: '185 年' },
+  { id: 'shu12', name: '代州借兵', type: 'normal', len: 300, weights: panW(1), rings: [100, 220], goal: '坚持 5 分钟', hold: '借得兵马，前往渔阳。', year: '187 年' },
+  { id: 'shu13', name: '渔阳平叛', type: 'normal', len: 300, weights: panW(1), rings: [90, 200], killGoal: 600, goal: '5 分钟内斩敌 600', win: ['渔阳平定', '叛军溃散。'], fail: '时间到，叛军还没平定。', year: '187 年' },
+  { id: 'shu14', name: '张纯之乱', type: 'elite', len: 480, weights: panW(2), rings: [150, 330], event: 'stampede', eventText: '乌桓骑兵冲阵', events: [120, 300], elites: [{ at: 100, id: 'dengmao', escort: 'wuhuan', n: 6 }], target: { at: 240, id: 'zhangchun', escort: 'wuhuan', n: 10 }, goal: '斩杀叛首张纯', win: ['斩张纯！', '张纯之乱平定，刘备以功升任平原令。'], fail: '张纯逃往乌桓了。', year: '188 年' },
+  { id: 'shu15', name: '平原运粮', type: 'normal', len: 300, weights: hjW(3), rings: [100, 220], escort: { who: 'grain', label: '护送粮车', fail: '粮车被劫，平原百姓要挨饿了。' }, goal: '护送粮车坚持 5 分钟', hold: '粮车平安到了平原。', year: '189 年' },
+  { id: 'shu16', name: '酸枣会盟', type: 'normal', len: 300, weights: xlW(0), rings: [100, 200], night: true, goal: '夜战：坚持 5 分钟', hold: '十八路诸侯会盟，共讨董卓。', year: '190 年' },
+  { id: 'shu17', name: '汜水关前', type: 'elite', len: 480, weights: xlW(1), rings: [150, 330], event: 'stampede', events: [120, 300], target: { at: 200, id: 'hu', escort: 'gong', n: 12 }, goal: '击败胡轸', win: ['胡轸败走！', '西凉先锋被击退。'], fail: '胡轸退回关内了。', year: '190 年' },
+  { id: 'shu18', name: '温酒斩华雄', type: 'elite', len: 180, weights: xlW(1), rings: [], target: { at: 20, id: 'hua', escort: 'tie', n: 10 }, goal: '3 分钟内斩华雄（酒还温着）', win: ['其酒尚温！', '关羽提华雄之头掷于地上，其酒尚温。'], fail: '酒凉了，华雄还没斩下。', year: '190 年' },
+  { id: 'shu19', name: '三英战吕布', type: 'elite', len: 300, weights: xlW(2), rings: [150], boss: { at: 30, id: 'lvbu', title: '飞将 吕布', intro: '撑住 5 分钟，或击败吕布' }, goal: '三英战吕布：撑住 5 分钟或击败吕布', win: ['三英战吕布！', '吕布招架不住，拨马回关。'], hold: '吕布久战不下，拨马回关。', year: '190 年' },
+  { id: 'shu20', name: '讨董决战', type: 'final', len: 600, weights: xlW(3), event: 'fire', eventText: '董卓火烧洛阳', events: [150, 330, 460],
+    elites: [{ at: 180, id: 'lijue', escort: 'tie', n: 8 }, { at: 330, id: 'guosi', escort: 'gong', n: 8 }],
+    boss: { at: 480, id: 'dongzhuo', title: '太师 董卓', intro: '击败董卓，解锁刘备' }, unlock: 'liubei', goal: '坚持 10 分钟，击败董卓', win: ['讨董大捷！', '董卓弃洛阳西逃，刘备名扬天下。'], hold: '守住了，但董卓挟天子逃往长安。', year: '190 年' },
+];
+SHU2.forEach((st, i) => { const no = 11 + i, xi = no >= 16; Object.assign(st, { line: 'shu', no, lv: no, idx: `蜀线 · 第 ${no} 关`, bg: xi ? '#e3d8c0' : '#e6dcc2', grass: xi ? 'rgba(80,75,50,0.3)' : 'rgba(80,70,45,0.3)', ring: xi ? 'xl' : (no === 15 ? 'li' : 'pan'), ringText: xi ? '西凉军包围了你' : '敌军包围了你', elites: st.elites || [], need: i ? SHU2[i - 1].id : 'shu10' });
+  if (!st.win) st.win = ['', '']; STAGES[st.id] = st; });
 const MAINLINE = ['黄巾之乱', '汜水关', '虎牢关', '界桥', '濮阳', '宛城', '白门楼', '白马延津', '官渡', '长坂坡', '赤壁', '南郡',
   '潼关', '合肥逍遥津', '濡须口', '定军山', '汉水', '樊城', '麦城', '夷陵', '南中', '街亭', '陈仓', '五丈原'];
 const FACTIONS = {
@@ -615,6 +664,10 @@ const FOLLOWERS = {
   chengong: { name: '陈宫', ch: '宫', color: '#4a5a4a', kind: 'thunder', desc: '设伏轰击附近敌人' },
   hucheer: { name: '胡车儿', ch: '胡', color: '#7a5a3a', kind: 'charge', desc: '突进冲撞附近敌人' },
   xiahouen: { name: '夏侯恩', ch: '恩', color: '#2a3a4a', kind: 'charge', desc: '突进冲撞附近敌人' },
+  duyou: { name: '督邮', ch: '邮', color: '#6a5a7a', kind: 'archer', desc: '挨过鞭子，老实了，帮你放箭' },
+  zhangchun: { name: '张纯', ch: '纯', color: '#7a3a2a', kind: 'charge', desc: '突进冲撞附近敌人' },
+  lijue: { name: '李傕', ch: '傕', color: '#5a3a2a', kind: 'charge', desc: '突进冲撞附近敌人' },
+  guosi: { name: '郭汜', ch: '汜', color: '#4a4a2a', kind: 'archer', desc: '向附近敌人齐射箭矢' },
 };
 
 // ====================== 精灵缓存 ======================
@@ -719,13 +772,22 @@ function chibi(g, L) {
   else if (H === 'fur') { g.ellipse(0, -21, 13, 6, 0, Math.PI, 0); g.closePath(); fill(hc); g.beginPath(); g.rect(-13, -22, 26, 4); fill(hc); }
   g.globalAlpha = 1;
 }
-const HERO_AURA = { guan: '#3fbf6a', zhuge: '#4a8ae0', lvbu: '#e0402a', zhangfei: '#d08a20' };
+const HERO_AURA = { guan: '#3fbf6a', zhuge: '#4a8ae0', lvbu: '#e0402a', zhangfei: '#d08a20', liubei: '#e0c040' };
 LOOK.huaboss = LOOK.hua; LOOK.liangboss = LOOK.liang;
+LOOK.liubei = { skin: '#f2d3b0', robe: '#d9b45a', trim: '#2f6b3a', hat: 'cap', hc: '#2f6b3a', beard: 'goatee', bc: '#1c1712', wpn: 'saber' };
 LOOK.zhangfei = { skin: '#e0b088', robe: '#2e2e34', trim: '#b3261e', hat: 'cap', hc: '#2e2e34', beard: 'short', bc: '#1c1712', wpn: 'spear', brow: 1, studs: 1 };
 LOOK.chengyuanzhi = { skin: '#e0b48a', robe: '#8a6a3a', trim: '#e0b020', hat: 'helm', hc: '#e0b020', beard: 'short', bc: '#1c1712', wpn: 'spear', brow: 1, studs: 1 };
 LOOK.dengmao = { skin: '#e8c39a', robe: '#a35a2a', trim: '#e0b020', hat: 'band', hc: '#e0b020', wpn: 'saber', brow: 1 };
 LOOK.bocai = { skin: '#f2d3b0', robe: '#b07a2a', trim: '#7b3fa0', hat: 'taoist', hc: '#e0b020', beard: 'goatee', bc: '#1c1712', wpn: 'paper' };
 Object.assign(LOOK, {
+  pan:   { skin: '#e8c39a', robe: '#7a4a3a', trim: '#3a2418', hat: 'band', hc: '#8f1d14', wpn: 'spear' },
+  wuhuan:{ skin: '#c8945a', robe: '#6a5a3a', trim: '#3a2418', hat: 'fur', hc: '#4a3a2a', wpn: 'bow', brow: 1 },
+  feixiong: { skin: '#c8945a', robe: '#3a2a1a', trim: '#8f1d14', hat: 'helm', hc: '#2a2a2a', wpn: 'ji', studs: 1, brow: 1 },
+  duyou: { skin: '#f2d3b0', robe: '#6a5a7a', trim: '#c9a227', hat: 'tall', hc: '#1c1712', beard: 'goatee', bc: '#1c1712', wpn: 'paper' },
+  zhangchun: { skin: '#d9a87a', robe: '#7a3a2a', trim: '#c9a227', hat: 'helm', hc: '#6a6f78', beard: 'short', bc: '#1c1712', wpn: 'saber', brow: 1 },
+  lijue: { skin: '#d9a87a', robe: '#5a3a2a', trim: '#c9a227', hat: 'fur', hc: '#5a4a38', beard: 'short', bc: '#1c1712', wpn: 'bigblade', brow: 1, studs: 1 },
+  guosi: { skin: '#e0b48a', robe: '#4a4a2a', trim: '#c9a227', hat: 'fur', hc: '#5a4a38', beard: 'goatee', bc: '#1c1712', wpn: 'bow', brow: 1 },
+  dongzhuo: { skin: '#e8b090', robe: '#5a2a1a', trim: '#d4a017', hat: 'tall', hc: '#1c1712', beard: 'long', bc: '#1c1712', wpn: 'saber', brow: 1, studs: 1 },
   jz:    { skin: '#e8c39a', robe: '#4a5a8a', trim: '#2a2a40', hat: 'band', hc: '#c9a227', wpn: 'spear' },
   nu:    { skin: '#e8c39a', robe: '#5a6a8a', trim: '#2a2a40', hat: 'helm', hc: '#6a6f78', wpn: 'bow' },
   bma:   { skin: '#d9a87a', robe: '#3a4a7a', trim: '#c9a227', hat: 'helm', hc: '#6a6f78', wpn: 'spear', studs: 1, brow: 1 },
@@ -939,8 +1001,8 @@ function newRun(heroId, stageId) {
     windT: 0, windDir: { x: 1, y: 0 }, dash: null, fearT: 0, kongCd: 0, stormT: 0, stormTick: 0,
     recruited: [], boss: null, shake: 0,
   };
-  G.followerCap = hero.followerCap + (tech.g_wusheng || 0);
-  G.moraleNeed = (tech.g_wuguan || tech.z_qixing || tech.l_yuan || tech.f_duan) ? 75 : 100;
+  G.followerCap = hero.followerCap + (tech.g_wusheng || 0) + (tech.d_huang || 0);
+  G.moraleNeed = (tech.g_wuguan || tech.z_qixing || tech.l_yuan || tech.f_duan || tech.d_ren) ? 75 : 100;
   G.rerolls += tech.z_miao || 0;
   if (tech.z_wolong) G.strats.push(pick(Object.keys(STRATS)));
   const L = stage.lv || 10; G.hpF = hpF(L); G.dmgF = dmgF(L); G.dens = densF(L); G.eF = eliteF(L);
@@ -960,7 +1022,7 @@ function computeStats() {
     area: 1 + 0.1 * (p.yuanmou || 0) + G.mods.area,
     speed: h.speed * (1 + 0.08 * (p.jixing || 0) + G.mods.speed + 0.1 * T('l_chitu')),
     armor: (p.jianjia || 0) + G.mods.armor,
-    regen: 0.3 * (p.tuntian || 0) + 0.2 * t.liang + G.mods.regen,
+    regen: 0.3 * (p.tuntian || 0) + 0.2 * t.liang + G.mods.regen + (h.id === 'liubei' ? 0.5 + 0.5 * T('d_de') : 0),
     pickup: 90 * (1 + 0.25 * (p.chihou || 0) + 0.12 * t.liang + G.mods.pickup),
     xp: 1 + 0.08 * (p.zhongshang || 0) + 0.06 * t.mou + G.mods.xp,
     amount: (p.lianhuan || 0),
@@ -1130,6 +1192,7 @@ function updateWeapons(dt) {
     if (w.id === 'shield') { updateShield(w, dt); continue; }
     if (w.second > 0) { w.second -= dt; if (w.second <= 0) halberdSweep(w); }
     if (w.rep > 0) { w.rep -= dt; if (w.rep <= 0) shemaoThrust(w); }
+    if (w.rep2 > 0) { w.rep2 -= dt; if (w.rep2 <= 0) liubeiSlash(w, 1); }
     w.t -= dt;
     if (w.t > 0) continue;
     const L = w.lvl;
@@ -1137,6 +1200,10 @@ function updateWeapons(dt) {
       case 'halberd': {
         w.t = wcd(1.5); halberdSweep(w);
         if (T('l_lian') || L >= 5) w.second = 0.28;
+        break;
+      }
+      case 'shuanggu': {
+        w.t = wcd(0.75 * (T('d_kuai') ? 0.8 : 1)); liubeiSlash(w, -1); w.rep2 = 0.12;
         break;
       }
       case 'shemao': {
@@ -1220,6 +1287,17 @@ function updateWeapons(dt) {
         break;
       }
     }
+  }
+}
+function liubeiSlash(w, side) {
+  const p = G.p, L = w.lvl, R = (70 + L * 7) * S.area, dmg = (9 + L * 4 + (L >= 5 ? 8 : 0)) * (1 + 0.15 * T('d_jian'));
+  const tg = nearest(p.x, p.y, R + 60), base = tg ? Math.atan2(tg.y - p.y, tg.x - p.x) : Math.atan2(p.fy, p.fx);
+  const dirs = [base + side * 0.35]; if (L >= 3 || T('d_fan')) dirs.push(base + Math.PI + side * 0.35);
+  sfx('slash');
+  for (const a of dirs) {
+    G.fx.push({ k: 'arc', x: p.x, y: p.y, a, R, t: 0.14, T: 0.14, col: '201,162,39', w: 0.85 });
+    query(p.x, p.y, R, e => { let da = Math.atan2(e.y - p.y, e.x - p.x) - a; da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (Math.abs(da) < 0.85) { const d = Math.hypot(e.x - p.x, e.y - p.y) || 1; hit(e, dmg, { kx: (e.x - p.x) / d * 120, ky: (e.y - p.y) / d * 120 }); } });
   }
 }
 function shemaoThrust(w) {
@@ -1385,6 +1463,7 @@ function lvbuMove(e, low) {
   else { for (let i = 0; i < 6; i++) spawn('tie', e.x + rand(-80, 80), e.y + rand(-80, 80)); }
 }
 const BOSSCFG_MORE = {
+  dongzhuo: { say: '谁敢动我！', cut: '给我砍！', call: '飞熊军，上！', summon: 'feixiong', rain: '放火烧城！', c: '#5a2a1a', moves: ['rain', 'summon', 'cleave'], low: ['rain', 'summon', 'rain', 'cleave'] },
   quyiboss: { say: '先登死士，随我破阵！', cut: '看刀！', call: '弩手上前！', summon: 'nu', shoot: '强弩齐发！', rain: '先登弩阵！', c: '#3a4a6a', moves: ['rain', 'summon', 'arrow'], low: ['rain', 'arrow', 'summon', 'rain'] },
   wenchouboss: { say: '文丑在此！', cut: '吃我一枪！', call: '河北儿郎何在！', summon: 'bma', c: '#3a3a6a' },
   zhangxiu: { say: '北地张绣，取你首级！', cut: '枪出如龙！', call: '西凉铁骑！', summon: 'tie', c: '#5a6a4a', moves: ['charge', 'cleave', 'summon'], low: ['charge', 'charge', 'cleave', 'summon'] },
@@ -1488,7 +1567,7 @@ function updateGems(dt) {
     if (d2 < (p.r + 8) ** 2) {
       g.gone = true;
       if (g.kind === 'xp') { gainXp(g.v); sfx('xp'); }
-      else if (g.kind === 'food') { const F = FOODS[g.food] || FOODS.hubing; p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.25); if (F.morale) p.morale = Math.min(G.moraleNeed, p.morale + F.morale); addText(p.x, p.y - 26, F.text, '#2f7d4a'); }
+      else if (g.kind === 'food') { const F = FOODS[g.food] || FOODS.hubing; p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.25 * (G.hero.id === 'liubei' && T('d_min') ? 2 : 1)); if (F.morale) p.morale = Math.min(G.moraleNeed, p.morale + F.morale); addText(p.x, p.y - 26, F.text, '#2f7d4a'); }
       else if (g.kind === 'star') { G.stars++; addText(p.x, p.y - 26, '获得将星', '#b8860b'); }
     }
   }
@@ -1514,6 +1593,10 @@ function castSkill() {
     if (l < 0.1) { dx = p.fx; dy = p.fy; } else { dx /= l; dy /= l; }
     G.dash = { t: 0.38 * (1 + 0.2 * T('g_chitu')), vx: dx * 1000, vy: dy * 1000, drop: 0 };
     banner('千里单骑', '');
+  } else if (G.hero.id === 'liubei') {
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.25); G.taoT = 8 + 2 * T('d_tao'); G.taoTick = 0; G.taoN = 0;
+    G.fx.push({ k: 'ring', x: p.x, y: p.y, r: 0, R: 160, t: 0.5, T: 0.5, c: '#e8a0a8' });
+    banner('桃园结义', '不求同年同月同日生，但求同年同月同日死');
   } else if (G.hero.id === 'zhangfei') {
     const R = Math.max(W, H) * 0.75, stun = 2 + 0.5 * T('f_hou');
     query(p.x, p.y, R, e => { const d = Math.hypot(e.x - p.x, e.y - p.y) || 1; hit(e, 45, { kx: (e.x - p.x) / d * 380, ky: (e.y - p.y) / d * 380, stun, slow: T('f_yu') ? 5 : 0 }); });
@@ -1562,6 +1645,15 @@ function update(dt) {
   if (G.stormT > 0) {
     G.stormT -= dt; G.stormTick -= dt;
     if (G.stormTick <= 0) { G.stormTick = 0.55; G.strikes.push({ x: p.x + rand(-W / 2, W / 2), y: p.y + rand(-H / 2, H / 2), r: 48, t: 0.9, T: 0.9, dmg: 18, enemies: true, player: true, c: '#3a3a6a' }); }
+  }
+  if (G.taoT > 0) {
+    G.taoT -= dt; G.taoTick -= dt;
+    if (G.taoTick <= 0) { G.taoTick = 0.5; G.taoN++; const m = T('d_xiong') ? 1.5 : 1;
+      if (G.taoN % 2) { const R = 125 * S.area; G.fx.push({ k: 'arc', x: p.x, y: p.y, a: G.t * 4, R, t: 0.25, T: 0.25, w: 3.14 }); query(p.x, p.y, R, e => { const d = Math.hypot(e.x - p.x, e.y - p.y) || 1; hit(e, 38 * m, { kx: (e.x - p.x) / d * 200, ky: (e.y - p.y) / d * 200 }); }); sfx('slash'); }
+      else { const tg = nearest(p.x, p.y, 320), a = tg ? Math.atan2(tg.y - p.y, tg.x - p.x) : Math.atan2(p.fy, p.fx), len = 260 * S.area, ux = Math.cos(a), uy = Math.sin(a);
+        G.fx.push({ k: 'thrust', x: p.x, y: p.y, a, len, t: 0.2, T: 0.2 }); sfx('slash');
+        query(p.x + ux * len / 2, p.y + uy * len / 2, len / 2 + 20, e => { const rx = e.x - p.x, ry = e.y - p.y, along = rx * ux + ry * uy, perp = Math.abs(rx * uy - ry * ux); if (along > 0 && along < len && perp < 30 + e.r) hit(e, 44 * m, { kx: ux * 220, ky: uy * 220 }); }); }
+    }
   }
   if (G.fireT > 0) {
     G.fireT -= dt; G.fireTick -= dt;
@@ -1666,7 +1758,9 @@ function render() {
   }
   if (G.cart) { const C = G.cart, x = C.x, y = C.y;
     ctx.fillStyle = 'rgba(42,33,24,0.25)'; ctx.beginPath(); ctx.ellipse(x, y + 22, 34, 7, 0, 0, Math.PI * 2); ctx.fill();
-    const ES = G.stage.escort; drawPerson(ES.who || 'luzhi', x, y - 2, 11, false);
+    const ES = G.stage.escort;
+    if (ES.who === 'grain') { for (const [sx, sy] of [[-14, -6], [14, -6], [0, -20]]) { ctx.fillStyle = '#d9c28a'; ctx.strokeStyle = '#5a4426'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x + sx, y + sy, 15, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#8f1d14'; ctx.font = `700 11px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('粮', x + sx, y + sy); } }
+    else drawPerson(ES.who || 'luzhi', x, y - 2, 11, false);
     if (!ES.who) { ctx.strokeStyle = '#3a2614'; ctx.lineWidth = 3; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(x + i * 11, y - 30); ctx.lineTo(x + i * 11, y + 10); ctx.stroke(); } }
     ctx.fillStyle = '#6b4423'; ctx.strokeStyle = '#1c1712'; ctx.lineWidth = 2; ctx.fillRect(x - 28, y - 34, 56, 6); ctx.strokeRect(x - 28, y - 34, 56, 6); ctx.fillRect(x - 30, y + 8, 60, 8); ctx.strokeRect(x - 30, y + 8, 60, 8);
     for (const wx of [-20, 20]) { ctx.fillStyle = '#5a3a1a'; ctx.beginPath(); ctx.arc(x + wx, y + 18, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.beginPath(); const ra = G.t * 3; ctx.moveTo(x + wx - Math.cos(ra) * 7, y + 18 - Math.sin(ra) * 7); ctx.lineTo(x + wx + Math.cos(ra) * 7, y + 18 + Math.sin(ra) * 7); ctx.stroke(); }
@@ -1695,6 +1789,7 @@ function render() {
   { ctx.globalAlpha = p.iframes > 0 && !G.dash && Math.floor(G.t * 20) % 2 === 0 ? 0.45 : 1;
     ctx.strokeStyle = 'rgba(42,33,24,0.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + p.fx * 26, p.y + p.fy * 26); ctx.stroke();
     drawAura(p.x, p.y, Math.max(0.55, (p.r + 4) / 12 * 0.66), HERO_AURA[G.hero.id] || '#e0a020', 0);
+    if (G.taoT > 0) { ctx.save(); ctx.globalAlpha = 0.55; drawPerson('guan', p.x - 34, p.y + 4, 11, false); drawPerson('zhangfei', p.x + 34, p.y + 4, 11, true); ctx.restore(); }
     if (G.xlT > 0) { ctx.save(); ctx.strokeStyle = '#e8a030'; ctx.lineWidth = 3; ctx.globalAlpha = 0.5 + 0.4 * Math.sin(G.t * 14); ctx.beginPath(); ctx.arc(p.x, p.y - 6, 30, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
     if (G.fjT > 0) { ctx.save(); ctx.strokeStyle = '#d4a017'; ctx.lineWidth = 2.5; for (let i = 0; i < 3; i++) { const a0 = G.t * 9 + i * 2.09; ctx.beginPath(); ctx.arc(p.x, p.y - 6, 34, a0, a0 + 0.9); ctx.stroke(); } ctx.restore(); }
     if (G.fearT > 0) { ctx.save(); ctx.strokeStyle = 'rgba(43,93,138,0.6)'; ctx.lineWidth = 3; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -G.t * 40; ctx.beginPath(); ctx.arc(p.x, p.y, 120, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
@@ -1723,7 +1818,7 @@ function render() {
   // 特效
   for (const f of G.fx) {
     const a = Math.max(0, f.t / (f.T || 0.7));
-    if (f.k === 'arc') { ctx.fillStyle = `rgba(63,150,90,${0.35 * a})`; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.arc(f.x, f.y, f.R, f.a - 1.2, f.a + 1.2); ctx.closePath(); ctx.fill(); ctx.strokeStyle = `rgba(42,33,24,${0.8 * a})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(f.x, f.y, f.R, f.a - 1.2, f.a + 1.2); ctx.stroke(); }
+    if (f.k === 'arc') { const aw = f.w || 1.2; ctx.fillStyle = `rgba(${f.col || '63,150,90'},${0.35 * a})`; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.arc(f.x, f.y, f.R, f.a - aw, f.a + aw); ctx.closePath(); ctx.fill(); ctx.strokeStyle = `rgba(42,33,24,${0.8 * a})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(f.x, f.y, f.R, f.a - aw, f.a + aw); ctx.stroke(); }
     else if (f.k === 'spin') { ctx.fillStyle = `rgba(212,160,23,${0.25 * a})`; ctx.beginPath(); ctx.arc(f.x, f.y, f.R, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = `rgba(42,33,24,${0.8 * a})`; ctx.lineWidth = 3; ctx.stroke(); }
     else if (f.k === 'ring') { const r = f.R * (1 - f.t / f.T); ctx.strokeStyle = f.c; ctx.globalAlpha = a; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
     else if (f.k === 'bolt') { ctx.strokeStyle = f.c; ctx.globalAlpha = a; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(f.x + rand(-10, 10), f.y - 220); ctx.lineTo(f.x + rand(-14, 14), f.y - 120); ctx.lineTo(f.x + rand(-10, 10), f.y - 50); ctx.lineTo(f.x, f.y); ctx.stroke(); ctx.fillStyle = f.c; ctx.globalAlpha = a * 0.35; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }

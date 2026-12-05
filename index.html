@@ -27,6 +27,7 @@
   .card.evo{border-color:#b3261e;background:#fde7d6}
   .card.strat{border-color:#2b5d8a;background:#e3edf6}
   .card.sel{outline:3px solid #b3261e}
+  .gpfocus{outline:4px solid #e0a020 !important;outline-offset:2px}
   .icon{flex:none;width:46px;height:46px;border-radius:50%;border:2px solid #2a2118;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;background:#f3e9d2}
   .ct{font-size:17px;font-weight:700}
   .cd{font-size:13px;color:#4a3d2a;margin-top:2px;line-height:1.35}
@@ -971,7 +972,7 @@ function update(dt) {
   const p = G.p;
   director(dt);
   // 移动
-  let mx = input.jx, my = input.jy;
+  let mx = input.jx + pad.x, my = input.jy + pad.y;
   const k = input.keys;
   if (k.KeyA || k.ArrowLeft) mx -= 1; if (k.KeyD || k.ArrowRight) mx += 1;
   if (k.KeyW || k.ArrowUp) my -= 1; if (k.KeyS || k.ArrowDown) my += 1;
@@ -1337,14 +1338,14 @@ function showAuth(msg, ok) {
 }
 function showTitle() {
   G = null; pauseBtn.style.display = 'none'; skillBtn.style.display = 'none'; ov.dataset.screen = '';
-  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v0.4 · 黄巾之乱 / 虎牢关</div>
+  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v0.5 · 黄巾之乱 / 虎牢关</div>
     <button class="btn" data-act="select">出征</button>
     <button class="btn alt" data-act="camp">营帐（军功 ${save.merit}）</button>
     <button class="btn alt" data-act="mute">声音：${save.mute ? '关' : '开'}</button>
     <div class="stat" style="margin-top:10px"><span>${AUTH.user ? `主公：<b>${esc(AUTH.nickname)}</b>` : '游客模式（进度只存在本机）'}</span>
       ${AUTH.user ? `<button class="btn alt" style="width:auto;margin:0;padding:4px 10px;font-size:14px" data-act="logout">退出</button>` : `<button class="btn" style="width:auto;margin:0;padding:4px 10px;font-size:14px" data-act="auth">登录 / 注册</button>`}</div>
     ${AUTH.status ? `<div class="small">${esc(AUTH.status)}</div>` : ''}
-    <div class="small">手指按住屏幕任意处拖动即可移动，攻击全自动。<br>士气满后点右下角释放绝技。电脑上可用 WASD 和空格。<br>出征 ${save.runs} 次 · 胜 ${save.wins} 次</div></div>`;
+    <div class="small">手指按住屏幕任意处拖动即可移动，攻击全自动。<br>士气满后点右下角释放绝技。电脑上可用 WASD 和空格。<br>支持蓝牙手柄：摇杆移动，A 键绝技，Start 暂停。<br>出征 ${save.runs} 次 · 胜 ${save.wins} 次</div></div>`;
   showOv();
 }
 let selHero = 'guan', selStage = 'huangjin';
@@ -1509,6 +1510,48 @@ function bgmTick() {
 
 // ====================== 主循环 ======================
 let last = performance.now();
+// ====================== 手柄 ======================
+// 标准映射：左摇杆/十字键移动，A(×) 绝技或确认，B(○) 返回，Start 暂停
+const pad = { x: 0, y: 0, prev: [], idx: 0, el: null, rep: 0, connected: false };
+addEventListener('gamepadconnected', e => {
+  pad.connected = true;
+  if (G && G.state === 'play') banner('手柄已连接', e.gamepad.id.slice(0, 30));
+});
+addEventListener('gamepaddisconnected', () => { pad.connected = false; pad.x = pad.y = 0; if (G && G.state === 'play' && !G.paused) togglePause(); });
+function pollPad(dt) {
+  const list = navigator.getGamepads ? navigator.getGamepads() : [];
+  let gp = null; for (const g of list) if (g && g.connected) { gp = g; break; }
+  if (!gp) { pad.x = pad.y = 0; return; }
+  const btn = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
+  const press = i => btn(i) && !pad.prev[i];
+  let x = gp.axes[0] || 0, y = gp.axes[1] || 0;
+  const m = Math.hypot(x, y); if (m < 0.2) { x = 0; y = 0; } else { const k = Math.min(1, (m - 0.2) / 0.8) / m; x *= k; y *= k; }
+  if (btn(14)) x = -1; if (btn(15)) x = 1; if (btn(12)) y = -1; if (btn(13)) y = 1;
+  const menu = ov.style.display === 'flex';
+  if (!menu && G && G.state === 'play' && !G.paused) {
+    pad.x = x; pad.y = y;
+    if (press(0) || press(2) || press(5) || press(7)) castSkill();
+    if (press(9) || press(8)) togglePause();
+  } else {
+    pad.x = pad.y = 0;
+    const items = [...ov.querySelectorAll('button:not([disabled]), input')];
+    if (pad.el !== ov.firstElementChild) { pad.el = ov.firstElementChild; pad.idx = 0; }
+    if (items.length) {
+      pad.idx = Math.min(pad.idx, items.length - 1);
+      pad.rep -= dt;
+      const dir = y > 0.5 || x > 0.5 ? 1 : y < -0.5 || x < -0.5 ? -1 : 0;
+      if (dir && pad.rep <= 0) { pad.idx = (pad.idx + dir + items.length) % items.length; pad.rep = 0.22; items[pad.idx].scrollIntoView({ block: 'nearest' }); }
+      if (!dir) pad.rep = 0;
+      items.forEach((el, i) => el.classList.toggle('gpfocus', i === pad.idx));
+      if (press(0)) { const el = items[pad.idx]; if (el.tagName === 'INPUT') el.focus(); else el.click(); }
+      if (press(1) || press(9)) {
+        const back = ov.querySelector('[data-act=resume],[data-act=title]');
+        if (back) back.click();
+      }
+    }
+  }
+  pad.prev = gp.buttons.map(b => b.pressed);
+}
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (G && G.state === 'play' && !G.paused && G.hitstop > 0) G.hitstop -= dt;
@@ -1516,6 +1559,7 @@ function frame(now) {
     let rem = dt * SPEED;
     while (rem > 0 && G.state === 'play' && !G.paused) { const s = Math.min(rem, 0.033); update(s); rem -= s; }
   }
+  pollPad(dt);
   render();
   requestAnimationFrame(frame);
 }

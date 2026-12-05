@@ -654,6 +654,19 @@ function drawHorse(x, y, dir, t, sc) {
   ctx.fillStyle = '#b3261e'; ctx.fillRect(-6, -8, 10, 4);
   ctx.restore();
 }
+function drawMounted(id, x, y, dir, t, hs, pr) {
+  // 马在下，骑手只画腰部以上，坐在马鞍上，腿跨在马身两侧
+  drawHorse(x, y, dir, t, hs);
+  const sc = Math.max(0.55, pr / 12 * 0.66), Ys = y - 6.5 * hs, bob = Math.abs(Math.sin(t * 22)) * 1.2;
+  const L = LOOK[id] || {};
+  ctx.save(); ctx.beginPath(); ctx.rect(x - 60, Ys - 80, 120, 80 + 1.5); ctx.clip();
+  drawPerson(id, x - dir * 3 * hs, Ys - 6 * sc - bob, pr, dir < 0);
+  ctx.restore();
+  const lx = x - dir * 2 * hs, ly = Ys - bob;
+  ctx.strokeStyle = '#1c1712'; ctx.lineWidth = 1.4; ctx.fillStyle = L.robe || '#555';
+  ctx.beginPath(); ctx.moveTo(lx - 4 * hs, ly - 1); ctx.lineTo(lx + 4 * hs, ly - 1); ctx.lineTo(lx + dir * 3 * hs + 2 * hs, ly + 7 * hs); ctx.lineTo(lx + dir * 3 * hs - 3 * hs, ly + 7 * hs); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#2a1c14'; ctx.beginPath(); ctx.ellipse(lx + dir * 3 * hs + dir * 1.5 * hs, ly + 8 * hs, 3.2 * hs, 1.8 * hs, 0, 0, Math.PI * 2); ctx.fill();
+}
 function drawRattan(x, y, r, rot) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
   ctx.fillStyle = 'rgba(42,33,24,0.22)'; ctx.beginPath(); ctx.ellipse(2, r * 0.9, r * 0.9, r * 0.3, 0, 0, Math.PI * 2); ctx.fill();
@@ -1429,7 +1442,7 @@ function render() {
     if (!inView(e.x, e.y, 40)) continue;
     if (e.state === 'wind') { ctx.strokeStyle = '#a33b20'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + e.cdx * 120, e.y + e.cdy * 120); ctx.stroke(); }
     if (e.type.boss || e.type.elite) drawAura(e.x, e.y, Math.max(0.55, e.r / 12 * 0.66), e.type.boss ? '#9a4ad0' : '#e0402a', e.x * 0.01);
-    if (e.typeId === 'tie') { drawHorse(e.x, e.y + 8, p.x < e.x ? -1 : 1, e.state === 'walk' ? G.t * 0.6 + e.x * 0.01 : G.t + e.x * 0.01, 0.9); drawPerson('tie', e.x, e.y - 9, 11, p.x < e.x); }
+    if (e.typeId === 'tie') drawMounted('tie', e.x, e.y + 6, p.x < e.x ? -1 : 1, e.state === 'walk' ? G.t * 0.6 + e.x * 0.01 : G.t + e.x * 0.01, 1.15, 12);
     else if (!drawPerson(e.typeId, e.x, e.y, e.r, p.x < e.x, e.type.boss ? '#4a2a6a' : e.type.elite ? '#b3261e' : null)) drawSprite(e.type.ch, e.type.color, e.r, e.x, e.y, e.type.elite || e.type.boss ? '#1c1712' : undefined);
     if (e.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill(); }
     if (e.stun > 0) { ctx.fillStyle = '#2b5d8a'; ctx.font = `700 12px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('晕', e.x, e.y - e.r - 4); }
@@ -1466,11 +1479,11 @@ function render() {
       ctx.fillStyle = '#3a2614'; ctx.fillRect(-3, -8, 6, 3);
       ctx.fillStyle = '#f0a020'; ctx.beginPath(); ctx.moveTo(-2.5, -8); ctx.quadraticCurveTo(0, -17 - Math.sin(G.t * 30) * 3, 2.5, -8); ctx.fill();
       ctx.restore(); }
-    else if (s.kind === 'horse') { const dir = s.vx > 0 ? 1 : -1; drawHorse(s.x, s.y + 6, dir, G.t + s.y * 0.01, 0.95); drawPerson('cavrider', s.x - dir * 2, s.y - 8, 10, dir < 0); }
+    else if (s.kind === 'horse') { const dir = s.vx > 0 ? 1 : -1; drawMounted('cavrider', s.x, s.y + 6, dir, G.t + s.y * 0.01, 1.25, 12); }
     else if (s.kind === 'bigarrow') { const sp = Math.hypot(s.vx, s.vy), ux = s.vx / sp, uy = s.vy / sp; ctx.strokeStyle = '#7a1010'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - ux * 90, s.y - uy * 90); ctx.stroke(); ctx.fillStyle = '#7a1010'; ctx.beginPath(); ctx.moveTo(s.x + ux * 18, s.y + uy * 18); ctx.lineTo(s.x - uy * 12, s.y + ux * 12); ctx.lineTo(s.x + uy * 12, s.y - ux * 12); ctx.fill(); }
     else if (s.kind === 'qi') { ctx.strokeStyle = '#2f8a4a'; ctx.lineWidth = 4; ctx.beginPath(); const a = Math.atan2(s.vy, s.vx); ctx.arc(s.x, s.y, s.r, a - 1.2, a + 1.2); ctx.stroke(); }
   }
-  for (const s of G.eshots) { if (!inView(s.x, s.y, 40)) continue; if (s.ch === '矢') drawArrow(s.x, s.y, s.vx, s.vy, 24, '#c0392b', 2.2); else if (s.ch === '箭') drawArrow(s.x, s.y, s.vx, s.vy, 46, '#7a1010', 4); else if (s.ch === '铁') { const dir = s.vx > 0 ? 1 : -1; drawHorse(s.x, s.y + 8, dir, G.t + s.y * 0.013, 1.05); drawPerson('tie', s.x - dir * 2, s.y - 8, 11, dir < 0); }
+  for (const s of G.eshots) { if (!inView(s.x, s.y, 40)) continue; if (s.ch === '矢') drawArrow(s.x, s.y, s.vx, s.vy, 24, '#c0392b', 2.2); else if (s.ch === '箭') drawArrow(s.x, s.y, s.vx, s.vy, 46, '#7a1010', 4); else if (s.ch === '铁') { const dir = s.vx > 0 ? 1 : -1; drawMounted('tie', s.x, s.y + 8, dir, G.t + s.y * 0.013, 1.3, 12); }
     else if (s.ch === '符') { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(G.t * 6 + s.x * 0.01); ctx.fillStyle = '#f0d060'; ctx.strokeStyle = '#7a1010'; ctx.lineWidth = 1.2; ctx.fillRect(-5, -8, 10, 16); ctx.strokeRect(-5, -8, 10, 16); ctx.beginPath(); ctx.moveTo(-2, -5); ctx.lineTo(2, -2); ctx.lineTo(-2, 1); ctx.lineTo(2, 4); ctx.stroke(); ctx.restore(); }
     else drawSprite(s.ch, s.c || '#c9a227', s.r, s.x, s.y); }
   // 特效
@@ -1747,7 +1760,7 @@ function showAuth(msg, ok) {
 }
 function showTitle() {
   G = null; pauseBtn.style.display = 'none'; skillBtn.style.display = 'none'; ov.dataset.screen = '';
-  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v0.13 · 蜀线第一章 + 主线 3 场</div>
+  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v0.14 · 蜀线第一章 + 主线 3 场</div>
     <div class="sub" id="stam" style="margin:0 0 4px;font-weight:700;color:#8f1d14">${staminaText()}</div>
     <button class="btn" data-act="select">出征</button>
     <button class="btn alt" data-act="camp">营帐（军功 ${save.merit}）</button>

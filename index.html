@@ -509,6 +509,7 @@ function chibi(g, L) {
   else if (H === 'fur') { g.ellipse(0, -21, 13, 6, 0, Math.PI, 0); g.closePath(); fill(hc); g.beginPath(); g.rect(-13, -22, 26, 4); fill(hc); }
   g.globalAlpha = 1;
 }
+const HERO_AURA = { guan: '#3fbf6a', zhuge: '#4a8ae0', lvbu: '#e0402a' };
 const chibiCache = new Map();
 function drawPerson(id, x, y, r, flip, ring) {
   const L = LOOK[id]; if (!L) return false;
@@ -525,6 +526,41 @@ function drawPerson(id, x, y, r, flip, ring) {
   if (flip) { ctx.save(); ctx.translate(x, dy); ctx.scale(-1, 1); ctx.drawImage(c, -c.ox, -c.oy, c.w, c.h); ctx.restore(); }
   else ctx.drawImage(c, x - c.ox, dy - c.oy, c.w, c.h);
   return true;
+}
+const auraCache = new Map();
+function drawAura(x, y, sc, col, seed) {
+  const R = 44 * sc, key = col + '|' + R.toFixed(1) + '|' + DPR;
+  let c = auraCache.get(key);
+  if (!c) {
+    c = document.createElement('canvas'); c.width = c.height = Math.ceil(R * 2 * DPR);
+    const g = c.getContext('2d'); g.scale(DPR, DPR);
+    const gr = g.createRadialGradient(R, R, R * 0.15, R, R, R);
+    gr.addColorStop(0, col + 'dd'); gr.addColorStop(0.5, col + '77'); gr.addColorStop(1, col + '00');
+    g.fillStyle = gr; g.fillRect(0, 0, R * 2, R * 2); auraCache.set(key, c);
+  }
+  const cy = y - 8 * sc, t = (G ? G.t : 0) + (seed || 0);
+  const a0 = ctx.globalAlpha; ctx.save();
+  ctx.globalAlpha = a0 * (0.85 + 0.15 * Math.sin(t * 6));
+  ctx.drawImage(c, x - R, cy - R, R * 2, R * 2); ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(2, 3.4 * sc);
+  for (let i = 0; i < 7; i++) {
+    const a = -Math.PI / 2 + (i - 3) * 0.42, ph = (t * 1.6 + i * 0.37) % 1;
+    const r0 = 20 * sc + ph * 14 * sc, len = (12 - ph * 6) * sc, wob = Math.sin(t * 7 + i) * 0.18;
+    ctx.globalAlpha = a0 * 0.9 * (1 - ph);
+    ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+    ctx.quadraticCurveTo(x + Math.cos(a + wob) * (r0 + len * 0.6), cy + Math.sin(a + wob) * (r0 + len * 0.6) - 3 * sc, x + Math.cos(a - wob) * (r0 + len), cy + Math.sin(a - wob) * (r0 + len));
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawArrow(x, y, vx, vy, len, col, w) {
+  const sp = Math.hypot(vx, vy) || 1, ux = vx / sp, uy = vy / sp, nx = -uy, ny = ux, h = w * 2.4;
+  ctx.strokeStyle = '#5a3a1a'; ctx.lineWidth = w; ctx.lineCap = 'butt';
+  ctx.beginPath(); ctx.moveTo(x - ux * h, y - uy * h); ctx.lineTo(x - ux * len, y - uy * len); ctx.stroke();
+  ctx.fillStyle = col; ctx.strokeStyle = '#1c1712'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x + ux * h * 0.6, y + uy * h * 0.6); ctx.lineTo(x - ux * h + nx * w * 1.6, y - uy * h + ny * w * 1.6); ctx.lineTo(x - ux * h - nx * w * 1.6, y - uy * h - ny * w * 1.6); ctx.closePath(); ctx.fill(); ctx.stroke();
+  const tx = x - ux * len, ty = y - uy * len, f = w * 2.6;
+  ctx.fillStyle = '#efe6d2';
+  for (const sgn of [1, -1]) { ctx.beginPath(); ctx.moveTo(tx + ux * f * 1.6, ty + uy * f * 1.6); ctx.lineTo(tx + nx * f * sgn * 0.8, ty + ny * f * sgn * 0.8); ctx.lineTo(tx, ty); ctx.closePath(); ctx.fill(); ctx.stroke(); }
 }
 function drawSprite(ch, color, r, x, y, ring) {
   const c = sprite(ch, color, r, ring);
@@ -1205,6 +1241,7 @@ function render() {
   for (const e of G.enemies) {
     if (!inView(e.x, e.y, 40)) continue;
     if (e.state === 'wind') { ctx.strokeStyle = '#a33b20'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + e.cdx * 120, e.y + e.cdy * 120); ctx.stroke(); }
+    if (e.type.boss || e.type.elite) drawAura(e.x, e.y, Math.max(0.55, e.r / 12 * 0.66), e.type.boss ? '#9a4ad0' : '#e0402a', e.x * 0.01);
     if (!drawPerson(e.typeId, e.x, e.y, e.r, p.x < e.x, e.type.boss ? '#4a2a6a' : e.type.elite ? '#b3261e' : null)) drawSprite(e.type.ch, e.type.color, e.r, e.x, e.y, e.type.elite || e.type.boss ? '#1c1712' : undefined);
     if (e.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill(); }
     if (e.stun > 0) { ctx.fillStyle = '#2b5d8a'; ctx.font = `700 12px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('晕', e.x, e.y - e.r - 4); }
@@ -1217,20 +1254,21 @@ function render() {
   // 玩家
   { ctx.globalAlpha = p.iframes > 0 && !G.dash && Math.floor(G.t * 20) % 2 === 0 ? 0.45 : 1;
     ctx.strokeStyle = 'rgba(42,33,24,0.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + p.fx * 26, p.y + p.fy * 26); ctx.stroke();
+    drawAura(p.x, p.y, Math.max(0.55, (p.r + 4) / 12 * 0.66), HERO_AURA[G.hero.id] || '#e0a020', 0);
     if (!drawPerson(G.hero.id, p.x, p.y, p.r + 4, p.fx < -0.1, '#e0a020')) drawSprite(G.hero.ch, G.hero.color, p.r + 2, p.x, p.y, '#1c1712');
     ctx.globalAlpha = 1;
   }
   // 投射物
   for (const s of G.shots) {
     if (!inView(s.x, s.y, 30)) continue;
-    if (s.kind === 'arrow') { const sp = Math.hypot(s.vx, s.vy); ctx.strokeStyle = '#2a2118'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx / sp * 16, s.y - s.vy / sp * 16); ctx.stroke(); }
+    if (s.kind === 'arrow') drawArrow(s.x, s.y, s.vx, s.vy, 22, '#9aa3ad', 2);
     else if (s.kind === 'wind') { ctx.strokeStyle = '#2b5d8a'; ctx.lineWidth = 3; ctx.beginPath(); const a = Math.atan2(s.vy, s.vx); ctx.arc(s.x, s.y, s.r, a - 1.3, a + 1.3); ctx.stroke(); }
     else if (s.kind === 'jar') { ctx.fillStyle = '#5a3a1a'; ctx.beginPath(); ctx.arc(s.x, s.y - (s.h || 0), 6, 0, Math.PI * 2); ctx.fill(); }
     else if (s.kind === 'horse') drawSprite('骑', '#5a4632', 16, s.x, s.y);
     else if (s.kind === 'bigarrow') { const sp = Math.hypot(s.vx, s.vy), ux = s.vx / sp, uy = s.vy / sp; ctx.strokeStyle = '#7a1010'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - ux * 90, s.y - uy * 90); ctx.stroke(); ctx.fillStyle = '#7a1010'; ctx.beginPath(); ctx.moveTo(s.x + ux * 18, s.y + uy * 18); ctx.lineTo(s.x - uy * 12, s.y + ux * 12); ctx.lineTo(s.x + uy * 12, s.y - ux * 12); ctx.fill(); }
     else if (s.kind === 'qi') { ctx.strokeStyle = '#8f1d14'; ctx.lineWidth = 4; ctx.beginPath(); const a = Math.atan2(s.vy, s.vx); ctx.arc(s.x, s.y, s.r, a - 1.2, a + 1.2); ctx.stroke(); }
   }
-  for (const s of G.eshots) { if (inView(s.x, s.y, 20)) drawSprite(s.ch, s.c || '#c9a227', s.r, s.x, s.y); }
+  for (const s of G.eshots) { if (!inView(s.x, s.y, 40)) continue; if (s.ch === '矢') drawArrow(s.x, s.y, s.vx, s.vy, 24, '#c0392b', 2.2); else if (s.ch === '箭') drawArrow(s.x, s.y, s.vx, s.vy, 46, '#7a1010', 4); else drawSprite(s.ch, s.c || '#c9a227', s.r, s.x, s.y); }
   // 特效
   for (const f of G.fx) {
     const a = Math.max(0, f.t / (f.T || 0.7));
@@ -1471,7 +1509,7 @@ function showAuth(msg, ok) {
 }
 function showTitle() {
   G = null; pauseBtn.style.display = 'none'; skillBtn.style.display = 'none'; ov.dataset.screen = '';
-  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v0.7 · 黄巾之乱 / 虎牢关</div>
+  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v0.8 · 黄巾之乱 / 虎牢关</div>
     <div class="sub" id="stam" style="margin:0 0 4px;font-weight:700;color:#8f1d14">${staminaText()}</div>
     <button class="btn" data-act="select">出征</button>
     <button class="btn alt" data-act="camp">营帐（军功 ${save.merit}）</button>

@@ -66,7 +66,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.24';
+const GAME_VERSION = '0.25';
 let pendingUpdate = null;
 const SPEED = Math.max(0.1, Math.min(20, parseFloat(qs.get('speed')) || 1));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -88,6 +88,7 @@ function normalizeSave(s) {
   d.equip = Object.assign(defSave().equip, s.equip || {});
   d.unlocked = s.unlocked || {}; d.cleared = s.cleared || {}; d.inv = s.inv || []; d.codex = s.codex || {};
   d.enh = Object.assign(defSave().enh, s.enh || {});
+  try { const gone = d.inv.filter(it => !ITEMS[it.t]); if (gone.length) { for (const it of gone) { d.merit += 10 * (it.r + 1) * (it.r + 1); for (const sl in d.equip) if (d.equip[sl] === it.id) d.equip[sl] = null; } d.inv = d.inv.filter(it => ITEMS[it.t]); d.salvNote = (d.salvNote || 0) + gone.length; } } catch (e) {}
   try { for (const it of d.inv) if (it.lv) { const sl = ITEMS[it.t] && ITEMS[it.t].slot; if (sl) d.enh[sl] = Math.max(d.enh[sl], it.lv); delete it.lv; } } catch (e) {} // 旧版装备强化转到部位（ITEMS 定义后会再跑一次）
   return d;
 }
@@ -296,80 +297,55 @@ const RARITY = [
   { n: '精', c: '#2b5d8a', m: 1.9, w: 15 }, { n: '绝', c: '#b8860b', m: 2.6, w: 5 }];
 const SLOTS = { weapon: '兵刃', helm: '头盔', armor: '甲胄', boots: '战靴', relic: '宝物' };
 const ITEMS = {
-  dipao: { name: '地公道袍', ch: '袍', slot: 'armor', src: 'bao', stats: { hp: 0.05, regen: 0.3 } },
-  difu: { name: '地公符印', ch: '印', slot: 'relic', src: 'bao', stats: { xp: 0.06, pickup: 0.1 } },
   dixue: { name: '地公云履', ch: '履', slot: 'boots', src: 'bao', set: 'taiping', stats: { speed: 0.04, pickup: 0.12 } },
-  rendao: { name: '人公长刀', ch: '刃', slot: 'weapon', src: 'liang', stats: { dmg: 0.08, cd: -0.03 } },
-  renjia: { name: '人公铁甲', ch: '甲', slot: 'armor', src: 'liang', stats: { hp: 0.08, armor: 1 } },
-  renxue: { name: '人公战靴', ch: '靴', slot: 'boots', src: 'liang', stats: { speed: 0.06 } },
   tianzhang: { name: '天公九节杖', ch: '杖', slot: 'weapon', src: 'jiao', set: 'taiping', stats: { dmg: 0.1, area: 0.08 } },
-  taiping: { name: '太平要术', ch: '术', slot: 'relic', src: 'jiao', stats: { cd: -0.05 }, special: 'thunder', sdesc: '每 5 秒召雷轰击最近的敌人' },
   huangtian: { name: '黄天大氅', ch: '氅', slot: 'armor', src: 'jiao', set: 'taiping', stats: { hp: 0.1, morale: 0.15 } },
   huangjin: { name: '黄天头巾', ch: '巾', slot: 'helm', src: 'jiao', set: 'taiping', stats: { hp: 0.05, morale: 0.1 } },
   huadao: { name: '华雄大刀', ch: '刀', slot: 'weapon', src: 'hua', set: 'xiliang', stats: { dmg: 0.09 } },
   xlpijia: { name: '西凉皮甲', ch: '皮', slot: 'armor', src: 'hua', set: 'xiliang', stats: { hp: 0.07, speed: 0.02 } },
   xlma: { name: '西凉战马', ch: '马', slot: 'boots', src: 'hua', set: 'xiliang', stats: { speed: 0.07 } },
   xlkui: { name: '西凉铁盔', ch: '盔', slot: 'helm', src: 'hua', set: 'xiliang', stats: { hp: 0.06, armor: 1 } },
-  jiaogong: { name: '西凉角弓', ch: '弓', slot: 'weapon', src: 'hu', stats: { dmg: 0.06, cd: -0.04 } },
-  hufu: { name: '胡骑兵符', ch: '符', slot: 'relic', src: 'hu', stats: { xp: 0.05, morale: 0.1 } },
-  hudeng: { name: '胡骑马镫', ch: '镫', slot: 'boots', src: 'hu', stats: { speed: 0.05, pickup: 0.1 } },
-  hjqiang: { name: '黄巾铁枪', ch: '枪', slot: 'weapon', src: 'chengyuanzhi', stats: { dmg: 0.07 } },
-  hjkui: { name: '黄巾皮盔', ch: '盔', slot: 'helm', src: 'chengyuanzhi', stats: { hp: 0.06 } },
-  dmxue: { name: '邓茂快靴', ch: '靴', slot: 'boots', src: 'dengmao', stats: { speed: 0.06, pickup: 0.08 } },
-  bcfu: { name: '波才火符', ch: '符', slot: 'relic', src: 'bocai', stats: { area: 0.06, cd: -0.03 } },
   fangtian: { name: '方天画戟', ch: '戟', slot: 'weapon', src: 'lvbu', set: 'feijiang', stats: { dmg: 0.12 } },
   zijin: { name: '紫金冠', ch: '冠', slot: 'helm', src: 'lvbu', set: 'feijiang', stats: { hp: 0.06, dmg: 0.04 } },
   liankai: { name: '兽面连环铠', ch: '铠', slot: 'armor', src: 'lvbu', set: 'feijiang', stats: { hp: 0.12, armor: 2 } },
   chituan: { name: '赤兔宝鞍', ch: '鞍', slot: 'boots', src: 'lvbu', set: 'feijiang', stats: { speed: 0.09, morale: 0.1 } },
-  shiman: { name: '狮蛮宝带', ch: '带', slot: 'relic', src: 'lvbu', stats: { dmg: 0.08, hp: 0.05 } },
-  // 蜀线第二章（副线掉宝物）
-  duyin: { name: '督邮印绶', ch: '印', slot: 'relic', src: 'duyou', stats: { xp: 0.08, pickup: 0.08 } },
-  langfu: { name: '乌桓狼符', ch: '符', slot: 'relic', src: 'zhangchun', stats: { speed: 0.04, morale: 0.1 } },
-  qixing: { name: '七星宝刀', ch: '刀', slot: 'relic', src: 'dongzhuo', stats: { dmg: 0.1, cd: -0.04 } },
-  dzjia: { name: '董卓锦袍', ch: '袍', slot: 'armor', src: 'dongzhuo', stats: { hp: 0.12, regen: 0.4 } },
-  // 蜀线第三章
-  hjjin: { name: '管亥铁锤', ch: '锤', slot: 'relic', src: 'guanhai', stats: { dmg: 0.06, area: 0.05 } },
-  sanjian: { name: '三尖两刃刀', ch: '刃', slot: 'weapon', src: 'jiling', stats: { dmg: 0.1, area: 0.04 } },
-  jlpao: { name: '纪灵战袍', ch: '袍', slot: 'armor', src: 'jiling', stats: { hp: 0.09, regen: 0.2 } },
-  czyin: { name: '徐州刺史印', ch: '印', slot: 'relic', src: 'chezhou', stats: { xp: 0.07, morale: 0.08 } },
-  wgling: { name: '五关通行令', ch: '令', slot: 'relic', src: 'wuguan', stats: { speed: 0.05, pickup: 0.1 } },
-  liuxing: { name: '卞喜流星锤', ch: '锤', slot: 'relic', src: 'wuguan', stats: { area: 0.07 } },
-  cyjia: { name: '蔡阳铁甲', ch: '甲', slot: 'armor', src: 'caiyang', stats: { hp: 0.12, armor: 1 } },
-  guchengu: { name: '古城战鼓', ch: '鼓', slot: 'relic', src: 'caiyang', stats: { cd: -0.05, morale: 0.12 } },
-  // 先登（界桥 麴义）
   xdnu: { name: '先登强弩', ch: '弩', slot: 'weapon', src: 'xiandeng', set: 'xiandeng', stats: { dmg: 0.08, cd: -0.03 } },
   xdzhou: { name: '先登铁胄', ch: '胄', slot: 'helm', src: 'xiandeng', set: 'xiandeng', stats: { hp: 0.06, armor: 1 } },
   xdjia: { name: '先登札甲', ch: '甲', slot: 'armor', src: 'xiandeng', set: 'xiandeng', stats: { hp: 0.09, armor: 1 } },
   xdxue: { name: '先登战靴', ch: '靴', slot: 'boots', src: 'xiandeng', set: 'xiandeng', stats: { speed: 0.05, pickup: 0.08 } },
-  // 陷阵（濮阳、白门楼 高顺、张辽、陈宫）
   xzdao: { name: '陷阵环刀', ch: '刀', slot: 'weapon', src: 'xianzhen', set: 'xianzhen', stats: { dmg: 0.09, area: 0.05 } },
   xzkui: { name: '陷阵兜鍪', ch: '鍪', slot: 'helm', src: 'xianzhen', set: 'xianzhen', stats: { hp: 0.06, armor: 2 } },
   xzkai: { name: '陷阵重铠', ch: '铠', slot: 'armor', src: 'xianzhen', set: 'xianzhen', stats: { hp: 0.1, armor: 2 } },
   xzlv: { name: '陷阵铁履', ch: '履', slot: 'boots', src: 'xianzhen', set: 'xianzhen', stats: { speed: 0.04, armor: 1 } },
-  // 河北（白马延津、官渡 颜良、文丑、袁绍）
   hbdao: { name: '河北大刀', ch: '刀', slot: 'weapon', src: 'hebei', set: 'hebei', stats: { dmg: 0.11 } },
   hbkui: { name: '河北金盔', ch: '盔', slot: 'helm', src: 'hebei', set: 'hebei', stats: { hp: 0.07, morale: 0.08 } },
   hbjia: { name: '河北锦甲', ch: '锦', slot: 'armor', src: 'hebei', set: 'hebei', stats: { hp: 0.12 } },
   hbxue: { name: '河北乌靴', ch: '靴', slot: 'boots', src: 'hebei', set: 'hebei', stats: { speed: 0.06, hp: 0.04 } },
-  // 虎豹（长坂坡 曹纯、夏侯恩）
   hbqiang: { name: '虎豹长枪', ch: '枪', slot: 'weapon', src: 'hubao', set: 'hubao', stats: { dmg: 0.1, cd: -0.04 } },
   hbzhou: { name: '虎豹铁胄', ch: '胄', slot: 'helm', src: 'hubao', set: 'hubao', stats: { hp: 0.07, morale: 0.1 } },
   hbpi: { name: '虎豹皮甲', ch: '皮', slot: 'armor', src: 'hubao', set: 'hubao', stats: { hp: 0.09, speed: 0.03 } },
   hbma: { name: '虎豹战马', ch: '马', slot: 'boots', src: 'hubao', set: 'hubao', stats: { speed: 0.1 } },
+  // 副线宝物：每章章末 Boss 掉一件，各有独特效果
+  taiping: { name: '太平要术', ch: '术', slot: 'relic', src: 'shu1', stats: { cd: -0.05 }, special: 'thunder', sdesc: '每 5 秒召雷轰击最近的敌人' },
+  qixing: { name: '七星宝刀', ch: '刀', slot: 'relic', src: 'shu2', stats: { dmg: 0.06 }, special: 'qixing', sdesc: '攻击有几率造成双倍暴击（品质越高几率越大）' },
+  guchengu: { name: '古城战鼓', ch: '鼓', slot: 'relic', src: 'shu3', stats: { morale: 0.12 }, special: 'gucheng', sdesc: '每次放绝技回复生命（品质越高回得越多）' },
 };
 save = normalizeSave(save);
 const STATNAME = { dmg: '伤害', cd: '冷却', area: '范围', hp: '生命', armor: '护甲', speed: '移速', xp: '经验', pickup: '拾取', regen: '回血/秒', morale: '士气获取' };
-const DROP = { bao: 0.4, liang: 0.4, jiao: 0.75, hua: 0.4, hu: 0.4, lvbu: 0.75, huaboss: 0.75, chengyuanzhi: 0.4, dengmao: 0.4, bocai: 0.4, liangboss: 0.75,
-  quyiboss: 0.75, wenchou: 0.4, yanliang: 0.4, wenchouboss: 0.75, zhangliao: 0.4, gaoshun: 0.4, chengong: 0.4, hucheer: 0.4, zhangxiu: 0.75, chunyu: 0.4, zhanghe: 0.4, yuanshao: 0.75, xiahouen: 0.4, caochun: 0.75, duyou: 0.35, zhangchun: 0.4, lijue: 0.4, guosi: 0.4, dongzhuo: 0.75, guanhai: 0.4, xiahoudun: 0.4, jiling: 0.4, chezhou: 0.35, kongxiu: 0.3, hanfu: 0.3, mengtan: 0.3, bianxi: 0.3, wangzhi: 0.3, qinqi: 0.4, caiyang: 0.75 };
-const DROPPOOL = { huaboss: 'hua', liangboss: 'liang', quyiboss: 'xiandeng', wenchou: 'hebei', yanliang: 'hebei', wenchouboss: 'hebei', chunyu: 'hebei', zhanghe: 'hebei', yuanshao: 'hebei',
-  zhangliao: 'xianzhen', gaoshun: 'xianzhen', chengong: 'xianzhen', hucheer: 'hua', zhangxiu: 'hua', xiahouen: 'hubao', caochun: 'hubao', lijue: 'hua', guosi: 'hua', kongxiu: 'wuguan', hanfu: 'wuguan', mengtan: 'wuguan', bianxi: 'wuguan', wangzhi: 'wuguan', qinqi: 'wuguan', xiahoudun: 'hubao' };
+// 掉落规则：主线只掉本场的套装件（精英 35%，Boss 75%）；副线只有章末 Boss 掉本章宝物（60%）。
+function dropPool(e) {
+  const st = G.stage, ty = e.type;
+  if (st.line === 'main') return st.set && (ty.elite || ty.boss) ? { ids: Object.keys(ITEMS).filter(k => ITEMS[k].set === st.set), p: ty.boss ? 0.75 : 0.35 } : null;
+  if (ty.boss && st.relic) return { ids: [st.relic], p: 0.6 };
+  return null;
+}
 const SETS = {
   taiping: { name: '太平道', d2: '冷却 -6%', d4: '每 5 秒召雷轰击附近敌人（与太平要术叠加时雷更强）', b2: { cd: -0.06 } },
   xiliang: { name: '西凉', d2: '移速 +8%', d4: '放完绝技后 4 秒内伤害 +30%', b2: { speed: 0.08 } },
   feijiang: { name: '飞将', d2: '伤害 +10%', d4: '击败精英后 5 秒内出手速度翻倍', b2: { dmg: 0.1 } },
   xiandeng: { name: '先登', d2: '范围 +10%', d4: '每 6 秒向四周齐射 12 支弩箭', b2: { area: 0.1 } },
   xianzhen: { name: '陷阵', d2: '护甲 +2', d4: '生命低于一半时，受到的伤害 -30%', b2: { armor: 2 } },
-  hebei: { name: '河北', d2: '生命 +10%', d4: '击败精英后回复 20% 生命', b2: { hp: 0.1 } },
+  hebei: { name: '河北', d2: '生命 +10%', d4: '受伤后 3 秒内伤害 +25%', b2: { hp: 0.1 } },
   hubao: { name: '虎豹', d2: '士气获取 +15%', d4: '放绝技时召唤虎豹骑横冲战场', b2: { morale: 0.15 } },
 };
 function equippedSets() {
@@ -391,10 +367,9 @@ function itemDesc(it) {
   const st = itemStats(it), t = ITEMS[it.t];
   return (t.set ? `〔${SETS[t.set].name}套〕` : '') + Object.keys(st).map(k => statText(k, st[k])).join('，') + (t.special ? `；${t.sdesc}` : '');
 }
-function rollItem(src) {
-  const pool = DROPPOOL[src] || src, ids = Object.keys(ITEMS).filter(k => ITEMS[k].src === pool);
+function rollItem(ids, boss) {
   const roll = () => { let x = Math.random() * 100; for (let i = 0; i < RARITY.length; i++) { x -= RARITY[i].w; if (x <= 0) return i; } return 0; };
-  let r = roll(); if (ETYPES[src].boss) r = Math.max(r, roll(), 1);
+  let r = roll(); if (boss) r = Math.max(r, roll(), 1);
   return { t: pick(ids), r };
 }
 function salvageValue(it) { return 10 * (it.r + 1) * (it.r + 1); }
@@ -582,62 +557,62 @@ const ETYPES = {
   clone: { name: '张角幻影', ch: '角', color: '#9a8ab0', hp: 120, speed: 70, dmg: 10, r: 24, xp: 1 },
 };
 const STAGES = {
-  huangjin: { id: 'huangjin', line: 'main', no: 1, cost: 8, idx: '主线 · 第 1 场', name: '黄巾之乱', year: '184 年', goal: '坚持 10 分钟，斩杀张角', bg: '#e9dcbc', grass: 'rgba(90,70,40,0.28)', lv: 10,
+  huangjin: { id: 'huangjin', line: 'main', set: 'taiping', no: 1, cost: 8, idx: '主线 · 第 1 场', name: '黄巾之乱', year: '184 年', goal: '坚持 10 分钟，斩杀张角', bg: '#e9dcbc', grass: 'rgba(90,70,40,0.28)', lv: 10,
     weights: tm => { const w = [['li', 10]]; if (tm > 1.5) w.push(['bomb', 3]); if (tm > 2.5) w.push(['dao', 2]); if (tm > 3.5) w.push(['kuang', 2]); if (tm > 5) w.push(['dun', 1.6]); return w; },
     ring: 'li', ringText: '黄巾军包围了你', event: 'storm',
     elites: [{ at: 180, id: 'bao', escort: 'li', n: 8 }, { at: 360, id: 'liang', escort: 'kuang', n: 10 }],
     boss: { at: 510, id: 'jiao', title: '大贤良师 张角', intro: '斩杀张角即可获胜' },
     win: ['大破黄巾！', '张角授首，黄巾溃散。'], hold: '援军已到，但张角逃走了。' },
-  sishui: { id: 'sishui', line: 'main', no: 2, cost: 8, idx: '主线 · 第 2 场', name: '汜水关', year: '190 年', goal: '坚持 10 分钟，斩杀华雄', bg: '#e3d8c0', grass: 'rgba(80,75,50,0.3)', lv: 12, need: 'huangjin',
+  sishui: { id: 'sishui', line: 'main', set: 'xiliang', no: 2, cost: 8, idx: '主线 · 第 2 场', name: '汜水关', year: '190 年', goal: '坚持 10 分钟，斩杀华雄', bg: '#e3d8c0', grass: 'rgba(80,75,50,0.3)', lv: 12, need: 'huangjin',
     weights: tm => { const w = [['xl', 10]]; if (tm > 1.5) w.push(['tie', 3]); if (tm > 3) w.push(['gong', 2.5]); if (tm > 5) w.push(['xdun', 1.6]); return w; },
     ring: 'xl', ringText: '西凉军包围了你', event: 'stampede',
     elites: [{ at: 240, id: 'hu', escort: 'gong', n: 8 }],
     boss: { at: 510, id: 'huaboss', title: '骁将 华雄', intro: '斩杀华雄即可获胜' },
     win: ['斩华雄于关下！', '华雄授首，诸侯军士气大振。'], hold: '守住了，但华雄退回了关内。' },
-  hulao: { id: 'hulao', line: 'main', no: 3, cost: 8, idx: '主线 · 第 3 场', name: '虎牢关', year: '190 年', goal: '坚持 10 分钟，击败吕布', bg: '#dcd4c2', grass: 'rgba(70,70,60,0.3)', lv: 14, need: 'sishui',
+  hulao: { id: 'hulao', line: 'main', set: 'feijiang', no: 3, cost: 8, idx: '主线 · 第 3 场', name: '虎牢关', year: '190 年', goal: '坚持 10 分钟，击败吕布', bg: '#dcd4c2', grass: 'rgba(70,70,60,0.3)', lv: 14, need: 'sishui',
     weights: tm => { const w = [['xl', 10]]; if (tm > 1.5) w.push(['tie', 3]); if (tm > 2.5) w.push(['gong', 3]); if (tm > 4) w.push(['xdun', 2]); return w; },
     ring: 'xl', ringText: '西凉军包围了你', event: 'stampede',
     elites: [{ at: 180, id: 'hua', escort: 'tie', n: 8 }, { at: 360, id: 'hu', escort: 'gong', n: 8 }],
     boss: { at: 510, id: 'lvbu', title: '飞将 吕布', intro: '击败吕布可解锁他为可玩武将' },
     win: ['威震虎牢！', '吕布败走，天下震动。'], hold: '关门已破，但吕布杀出重围走了。' },
-  jieqiao: { id: 'jieqiao', line: 'main', no: 4, cost: 8, idx: '主线 · 第 4 场', name: '界桥', year: '191 年', goal: '坚持 10 分钟，击败麴义（小心弩阵）', bg: '#e4dcc4', grass: 'rgba(70,80,60,0.3)', lv: 17, need: 'hulao',
+  jieqiao: { id: 'jieqiao', line: 'main', set: 'xiandeng', no: 4, cost: 8, idx: '主线 · 第 4 场', name: '界桥', year: '191 年', goal: '坚持 10 分钟，击败麴义（小心弩阵）', bg: '#e4dcc4', grass: 'rgba(70,80,60,0.3)', lv: 17, need: 'hulao',
     weights: tm => { const w = [['jz', 10]]; if (tm > 1.5) w.push(['nu', 2.5]); if (tm > 2.5) w.push(['bma', 2.5]); if (tm > 4) w.push(['daji', 1.6]); return w; },
     ring: 'jz', ringText: '袁绍军包围了你', event: 'arrows', eventText: '先登弩阵',
     elites: [{ at: 210, id: 'wenchou', escort: 'bma', n: 8 }],
     boss: { at: 480, id: 'quyiboss', title: '先登 麴义', intro: '击败麴义即可获胜，会掉先登套' },
     win: ['界桥大捷！', '麴义的先登死士被击溃。'], hold: '守住了，但麴义收兵退走了。' },
-  puyang: { id: 'puyang', line: 'main', no: 5, cost: 8, idx: '主线 · 第 5 场', name: '濮阳', year: '194 年', goal: '坚持 10 分钟，击败吕布（城中大火）', bg: '#e6d6bc', grass: 'rgba(90,60,40,0.3)', lv: 20, need: 'jieqiao',
+  puyang: { id: 'puyang', line: 'main', set: 'xianzhen', no: 5, cost: 8, idx: '主线 · 第 5 场', name: '濮阳', year: '194 年', goal: '坚持 10 分钟，击败吕布（城中大火）', bg: '#e6d6bc', grass: 'rgba(90,60,40,0.3)', lv: 20, need: 'jieqiao',
     weights: tm => { const w = [['bz', 10]]; if (tm > 1.5) w.push(['langqi', 3]); if (tm > 2.5) w.push(['bgong', 2.5]); if (tm > 4) w.push(['xianzhen', 1.6]); return w; },
     ring: 'bz', ringText: '吕布军包围了你', event: 'fire', eventText: '濮阳大火',
     elites: [{ at: 180, id: 'zhangliao', escort: 'langqi', n: 8 }, { at: 360, id: 'gaoshun', escort: 'xianzhen', n: 6 }],
     boss: { at: 510, id: 'lvbu', title: '飞将 吕布', intro: '击败吕布即可获胜' },
     win: ['濮阳突围！', '火海之中，击退了吕布。'], hold: '冲出了火海，但吕布还在城中。' },
-  wancheng: { id: 'wancheng', line: 'main', no: 6, cost: 8, idx: '主线 · 第 6 场', name: '宛城', year: '197 年', goal: '夜战：护送曹操撑过 8 分钟，或斩杀张绣', bg: '#ddd4c0', grass: 'rgba(70,70,50,0.3)', lv: 23, need: 'puyang', len: 480, night: true,
+  wancheng: { id: 'wancheng', line: 'main', set: 'xiliang', no: 6, cost: 8, idx: '主线 · 第 6 场', name: '宛城', year: '197 年', goal: '夜战：护送曹操撑过 8 分钟，或斩杀张绣', bg: '#ddd4c0', grass: 'rgba(70,70,50,0.3)', lv: 23, need: 'puyang', len: 480, night: true,
     escort: { who: 'caocao', label: '护送曹操', fail: '曹操没能突围，宛城一夜大败。' },
     weights: tm => { const w = [['xl', 10]]; if (tm > 1) w.push(['tie', 3]); if (tm > 2) w.push(['gong', 2.5]); if (tm > 3.5) w.push(['xdun', 1.6]); return w; },
     ring: 'xl', ringText: '张绣军夜袭', rings: [90, 240, 390],
     elites: [{ at: 120, id: 'hucheer', escort: 'tie', n: 8 }],
     boss: { at: 280, id: 'zhangxiu', title: '张绣 夜袭', intro: '斩杀张绣即可获胜，否则护送曹操撑到天亮' },
     win: ['宛城脱险！', '张绣败走，曹操安然突围。'], hold: '天亮了，曹操安然脱险。' },
-  xiapi: { id: 'xiapi', line: 'main', no: 7, cost: 8, idx: '主线 · 第 7 场', name: '白门楼', year: '198 年', goal: '坚持 10 分钟，擒杀吕布', bg: '#d8d6c8', grass: 'rgba(60,70,80,0.3)', lv: 26, need: 'wancheng',
+  xiapi: { id: 'xiapi', line: 'main', set: 'feijiang', no: 7, cost: 8, idx: '主线 · 第 7 场', name: '白门楼', year: '198 年', goal: '坚持 10 分钟，擒杀吕布', bg: '#d8d6c8', grass: 'rgba(60,70,80,0.3)', lv: 26, need: 'wancheng',
     weights: tm => { const w = [['bz', 10]]; if (tm > 1) w.push(['langqi', 3]); if (tm > 2) w.push(['bgong', 3]); if (tm > 3) w.push(['xianzhen', 2]); return w; },
     ring: 'bz', ringText: '吕布军死战突围', event: 'stampede', eventText: '狼骑冲阵',
     elites: [{ at: 150, id: 'chengong', escort: 'bgong', n: 10 }, { at: 330, id: 'gaoshun', escort: 'xianzhen', n: 8 }],
     boss: { at: 480, id: 'lvbu', title: '吕布 困守下邳', intro: '最后一战，击败吕布即可获胜' },
     win: ['白门楼！', '吕布被擒，一代飞将就此落幕。'], hold: '下邳未破，吕布仍在死守。' },
-  baima: { id: 'baima', line: 'main', no: 8, cost: 8, idx: '主线 · 第 8 场', name: '白马延津', year: '200 年', goal: '斩颜良，诛文丑', bg: '#e8dec6', grass: 'rgba(80,80,50,0.3)', lv: 29, need: 'xiapi',
+  baima: { id: 'baima', line: 'main', set: 'hebei', no: 8, cost: 8, idx: '主线 · 第 8 场', name: '白马延津', year: '200 年', goal: '斩颜良，诛文丑', bg: '#e8dec6', grass: 'rgba(80,80,50,0.3)', lv: 29, need: 'xiapi',
     weights: tm => { const w = [['jz', 10]]; if (tm > 1) w.push(['bma', 3]); if (tm > 2) w.push(['nu', 2.5]); if (tm > 3) w.push(['daji', 2]); return w; },
     ring: 'jz', ringText: '河北军包围了你', event: 'stampede', eventText: '河北骑兵冲阵',
     elites: [{ at: 180, id: 'yanliang', escort: 'bma', n: 10 }],
     boss: { at: 450, id: 'wenchouboss', title: '河北名将 文丑', intro: '诛杀文丑即可获胜' },
     win: ['斩颜良，诛文丑！', '河北名将接连授首，袁军震动。'], hold: '守住了，但文丑退回了本阵。' },
-  guandu: { id: 'guandu', line: 'main', no: 9, cost: 8, idx: '主线 · 第 9 场', name: '官渡', year: '200 年', goal: '火烧乌巢，击败袁绍', bg: '#e2d6be', grass: 'rgba(80,70,50,0.3)', lv: 32, need: 'baima',
+  guandu: { id: 'guandu', line: 'main', set: 'hebei', no: 9, cost: 8, idx: '主线 · 第 9 场', name: '官渡', year: '200 年', goal: '火烧乌巢，击败袁绍', bg: '#e2d6be', grass: 'rgba(80,70,50,0.3)', lv: 32, need: 'baima',
     weights: tm => { const w = [['jz', 10]]; if (tm > 1) w.push(['nu', 3]); if (tm > 2) w.push(['daji', 2.5]); if (tm > 3) w.push(['bma', 2.5]); return w; },
     ring: 'jz', ringText: '袁绍大军压境', event: 'fire', eventText: '火烧乌巢', events: [140, 300, 450],
     elites: [{ at: 150, id: 'chunyu', escort: 'daji', n: 8 }, { at: 320, id: 'zhanghe', escort: 'bma', n: 10 }],
     boss: { at: 480, id: 'yuanshao', title: '四世三公 袁绍', intro: '击败袁绍即可获胜' },
     win: ['官渡大捷！', '乌巢粮尽，袁绍大军土崩瓦解。'], hold: '守住了营寨，但袁绍还没退兵。' },
-  changban: { id: 'changban', line: 'main', no: 10, cost: 8, idx: '主线 · 第 10 场', name: '长坂坡', year: '208 年', goal: '护送甘夫人与阿斗撑过 8 分钟，或击败曹纯', bg: '#e6dcc0', grass: 'rgba(70,80,50,0.3)', lv: 35, need: 'guandu', len: 480,
+  changban: { id: 'changban', line: 'main', set: 'hubao', no: 10, cost: 8, idx: '主线 · 第 10 场', name: '长坂坡', year: '208 年', goal: '护送甘夫人与阿斗撑过 8 分钟，或击败曹纯', bg: '#e6dcc0', grass: 'rgba(70,80,50,0.3)', lv: 35, need: 'guandu', len: 480,
     escort: { who: 'ganfuren', label: '护送甘夫人与阿斗', fail: '甘夫人与阿斗陷入了曹军之中……' },
     weights: tm => { const w = [['cao', 10]]; if (tm > 1) w.push(['hubao', 3]); if (tm > 2) w.push(['cnu', 2.5]); if (tm > 3) w.push(['cdun', 1.8]); return w; },
     ring: 'cao', ringText: '曹军追兵合围', event: 'stampede', eventText: '虎豹骑冲阵',
@@ -657,7 +632,7 @@ const SHU1 = [
   { id: 'shu8', name: '护送卢植', type: 'normal', len: 300, hpMul: 0.9, weights: hjW(2), rings: [120, 240], escort: true, goal: '护送卢植的囚车坚持 5 分钟', hold: '卢植安然脱险。' },
   { id: 'shu9', name: '曲阳斩张宝', type: 'elite', len: 480, hpMul: 1, weights: hjW(2), rings: [150, 330], event: 'storm', events: [120, 300], target: { at: 220, id: 'bao', escort: 'dao', n: 12 }, goal: '斩杀地公将军张宝', win: ['斩张宝！', '地公将军授首。'], fail: '张宝逃走了。' },
   { id: 'shu10', name: '广宗决战', type: 'final', len: 600, hpMul: 1, weights: hjW(3), event: 'storm', elites: [{ at: 180, id: 'dengmao', escort: 'kuang', n: 8 }, { at: 330, id: 'chengyuanzhi', escort: 'dun', n: 8 }],
-    boss: { at: 480, id: 'liangboss', title: '人公将军 张梁', intro: '斩杀张梁，解锁张飞' }, unlock: 'zhangfei', goal: '坚持 10 分钟，斩杀张梁', win: ['广宗大捷！', '张梁授首，张飞威名远扬。'], hold: '守住了，但张梁退回了城中。' },
+    boss: { at: 480, id: 'liangboss', title: '人公将军 张梁', intro: '斩杀张梁，解锁张飞' }, unlock: 'zhangfei', relic: 'taiping', goal: '坚持 10 分钟，斩杀张梁', win: ['广宗大捷！', '张梁授首，张飞威名远扬。'], hold: '守住了，但张梁退回了城中。' },
 ];
 SHU1.forEach((st, i) => { Object.assign(st, { line: 'shu', no: i + 1, lv: i + 1, idx: `蜀线 · 第 ${i + 1} 关`, year: '184 年', bg: '#e9dcbc', grass: 'rgba(90,70,40,0.28)', ring: 'li', ringText: '黄巾军包围了你', elites: st.elites || [], need: i ? SHU1[i - 1].id : undefined });
   if (!st.win) st.win = ['', '']; STAGES[st.id] = st; });
@@ -675,7 +650,7 @@ const SHU2 = [
   { id: 'shu19', name: '三英战吕布', type: 'elite', len: 300, weights: xlW(2), rings: [150], boss: { at: 30, id: 'lvbu', title: '飞将 吕布', intro: '撑住 5 分钟，或击败吕布' }, goal: '三英战吕布：撑住 5 分钟或击败吕布', win: ['三英战吕布！', '吕布招架不住，拨马回关。'], hold: '吕布久战不下，拨马回关。', year: '190 年' },
   { id: 'shu20', name: '讨董决战', type: 'final', len: 600, weights: xlW(3), event: 'fire', eventText: '董卓火烧洛阳', events: [150, 330, 460],
     elites: [{ at: 180, id: 'lijue', escort: 'tie', n: 8 }, { at: 330, id: 'guosi', escort: 'gong', n: 8 }],
-    boss: { at: 480, id: 'dongzhuo', title: '太师 董卓', intro: '击败董卓，解锁刘备' }, unlock: 'liubei', goal: '坚持 10 分钟，击败董卓', win: ['讨董大捷！', '董卓弃洛阳西逃，刘备名扬天下。'], hold: '守住了，但董卓挟天子逃往长安。', year: '190 年' },
+    boss: { at: 480, id: 'dongzhuo', title: '太师 董卓', intro: '击败董卓，解锁刘备' }, unlock: 'liubei', relic: 'qixing', goal: '坚持 10 分钟，击败董卓', win: ['讨董大捷！', '董卓弃洛阳西逃，刘备名扬天下。'], hold: '守住了，但董卓挟天子逃往长安。', year: '190 年' },
 ];
 SHU2.forEach((st, i) => { const no = 11 + i, xi = no >= 16; Object.assign(st, { line: 'shu', no, lv: no, idx: `蜀线 · 第 ${no} 关`, bg: xi ? '#e3d8c0' : '#e6dcc2', grass: xi ? 'rgba(80,75,50,0.3)' : 'rgba(80,70,45,0.3)', ring: xi ? 'xl' : (no === 15 ? 'li' : 'pan'), ringText: xi ? '西凉军包围了你' : '敌军包围了你', elites: st.elites || [], need: i ? SHU2[i - 1].id : 'shu10' });
   if (!st.win) st.win = ['', '']; STAGES[st.id] = st; });
@@ -697,7 +672,7 @@ const SHU3 = [
     target: { at: 420, id: 'qinqi', escort: 'hubao', n: 12 }, goal: '依次斩杀守关六将，最后斩秦琪', win: ['过五关，斩六将！', '关羽一路斩将，终于渡过黄河。'], fail: '秦琪守住了渡口。', year: '200 年' },
   { id: 'shu30', name: '古城会', type: 'final', len: 600, weights: caoW(3), ring: 'cao', ringText: '蔡阳追兵杀到', event: 'stampede', eventText: '曹军骑兵冲阵', events: [150, 330],
     elites: [{ at: 180, id: 'xiahoudun', escort: 'hubao', n: 8 }, { at: 330, id: 'xiahouen', escort: 'cdun', n: 8 }],
-    boss: { at: 480, id: 'caiyang', title: '曹军大将 蔡阳', intro: '一通鼓内斩蔡阳，解锁赵云' }, unlock: 'zhaoyun', goal: '坚持 10 分钟，斩杀蔡阳', win: ['古城会！', '一通鼓未尽，蔡阳头已落地。兄弟重聚，赵云来投。'], hold: '守住了古城，但蔡阳退走了。', year: '200 年' },
+    boss: { at: 480, id: 'caiyang', title: '曹军大将 蔡阳', intro: '一通鼓内斩蔡阳，解锁赵云' }, unlock: 'zhaoyun', relic: 'guchengu', goal: '坚持 10 分钟，斩杀蔡阳', win: ['古城会！', '一通鼓未尽，蔡阳头已落地。兄弟重聚，赵云来投。'], hold: '守住了古城，但蔡阳退走了。', year: '200 年' },
 ];
 SHU3.forEach((st, i) => { const no = 21 + i; Object.assign(st, { line: 'shu', no, lv: no, idx: `蜀线 · 第 ${no} 关`, bg: '#e4dac2', grass: 'rgba(75,75,50,0.3)', elites: st.elites || [], need: i ? SHU3[i - 1].id : 'shu20' });
   if (!st.win) st.win = ['', '']; STAGES[st.id] = st; });
@@ -1104,7 +1079,7 @@ function zyNear() { const p = G.p; let n = 0; query(p.x, p.y, 130, () => n++); r
 function computeStats() {
   const p = G.passives, t = talentEff(), h = G.hero;
   return {
-    dmg: (1 + t.bing * 0.06 + G.mods.dmg) * (G.windT > 0 ? 1.3 : 1) * (G.xlT > 0 ? 1 + 0.3 * (G.mods.special.xiliang || 1) : 1) * (h.id === 'zhangfei' && G.p.hp < G.p.maxHp * 0.5 ? 1.25 + 0.15 * T('f_jiu') : 1) * (h.id === 'lvbu' ? 1 + (0.6 + 0.2 * T('l_kuang')) * Math.max(0, 1 - G.p.hp / G.p.maxHp) : 1),
+    dmg: (1 + t.bing * 0.06 + G.mods.dmg) * (G.windT > 0 ? 1.3 : 1) * (G.xlT > 0 ? 1 + 0.3 * (G.mods.special.xiliang || 1) : 1) * (G.hbT > 0 ? 1.25 : 1) * (h.id === 'zhangfei' && G.p.hp < G.p.maxHp * 0.5 ? 1.25 + 0.15 * T('f_jiu') : 1) * (h.id === 'lvbu' ? 1 + (0.6 + 0.2 * T('l_kuang')) * Math.max(0, 1 - G.p.hp / G.p.maxHp) : 1),
     dmgZ: h.id === 'zhaoyun' ? 1 + Math.min(0.3 + 0.1 * T('y_po'), 0.02 * zyNear()) : 1,
     cd: h.cdMul * (1 - 0.06 * (p.guwu || 0)) * (1 + G.mods.cd) * (G.fjT > 0 ? 0.5 : 1),
     area: 1 + 0.1 * (p.yuanmou || 0) + G.mods.area,
@@ -1157,6 +1132,7 @@ function hit(e, dmg, o) {
   if (e.dead) return;
   o = o || {};
   let d = dmg * S.dmg * S.dmgZ;
+  if (G.mods.special.qixing && Math.random() < 0.06 * G.mods.special.qixing) { d *= 2; addText(e.x + 14, e.y - e.r - 14, '暴击', '#d4a017'); }
   if (T('y_bi') && G.hero.id === 'zhaoyun' && (e.type.elite || e.type.boss)) d *= 1.2;
   if (o.fire && G.windT > 0) d *= 2;
   if (e.type.armorMul && !o.fire) d *= e.type.armorMul;
@@ -1186,7 +1162,6 @@ function kill(e) {
   if (ty.elite) {
     G.elitesKilled++; G.hitstop = 0.12; G.shake = 0.25; sfx('drum');
     if (G.stage.target && e.typeId === G.stage.target.id) G.goalDone = true;
-    if (G.mods.special.hebei) { const hl = G.p.maxHp * Math.min(0.4, 0.2 * G.mods.special.hebei); G.p.hp = Math.min(G.p.maxHp, G.p.hp + hl); addText(G.p.x, G.p.y - 54, '+' + Math.round(hl), '#2f7d4a'); }
     if (G.mods.special.feijiang) { G.fjT = 5 * G.mods.special.feijiang; addText(G.p.x, G.p.y - 40, '飞将！', '#b3261e'); }
     G.gems.push({ x: e.x, y: e.y, kind: 'star', mag: true });
     save.codex[e.typeId] = (save.codex[e.typeId] || 0) + 1;
@@ -1201,8 +1176,8 @@ function kill(e) {
   }
 }
 function dropLoot(e) {
-  if (Math.random() >= (DROP[e.typeId] || 0)) return;
-  const it = rollItem(e.typeId); G.loot.push(it);
+  const dp = dropPool(e); if (!dp || !dp.ids.length || Math.random() >= dp.p) return;
+  const it = rollItem(dp.ids, e.type.boss); G.loot.push(it);
   const R = RARITY[it.r];
   addText(e.x, e.y - e.r - 20, `掉落【${R.n}】${ITEMS[it.t].name}`, R.c); sfx('loot');
   G.fx.push({ k: 'ring', x: e.x, y: e.y, r: 0, R: 70, t: 0.6, T: 0.6, c: R.c });
@@ -1213,6 +1188,7 @@ function hurtPlayer(d) {
   d = d * (G.dmgF || 1);
   if (G.mods.special.xianzhen && p.hp < p.maxHp * 0.5) d *= 1 - Math.min(0.6, 0.3 * G.mods.special.xianzhen);
   d = Math.max(1, Math.round(d - S.armor));
+  if (G.mods.special.hebei) G.hbT = 3 * G.mods.special.hebei;
   p.hp -= d; p.iframes = 0.45; G.shake = 0.15; sfx('hurt');
   if (G.hero.id === 'zhangfei' && T('f_meng')) { G.fx.push({ k: 'ring', x: p.x, y: p.y, r: 0, R: 95, t: 0.25, T: 0.25, c: '#d4a017' }); query(p.x, p.y, 95, e => { const dd = Math.hypot(e.x - p.x, e.y - p.y) || 1; hit(e, 15, { kx: (e.x - p.x) / dd * 320, ky: (e.y - p.y) / dd * 320 }); }); }
   addText(p.x, p.y - 22, '-' + Math.round(d), '#b3261e');
@@ -1687,6 +1663,7 @@ function castSkill() {
   if (!G || G.state !== 'play' || G.paused || G.p.morale < G.moraleNeed) return;
   const p = G.p; p.morale = 0; sfx('skill');
   if (G.mods.special.xiliang) G.xlT = 4;
+  if (G.mods.special.gucheng) { const hl = p.maxHp * 0.08 * G.mods.special.gucheng; p.hp = Math.min(p.maxHp, p.hp + hl); addText(p.x, p.y - 54, '+' + Math.round(hl), '#2f7d4a'); }
   if (G.mods.special.hubao) { const f = G.mods.special.hubao, dir = Math.random() < 0.5 ? 1 : -1;
     for (let i = 0; i < 6; i++) G.shots.push({ x: p.x - dir * (W / 2 + 60) - rand(0, 80), y: p.y + (i - 2.5) * 36 + rand(-6, 6), vx: dir * 640, vy: 0, r: 16, dmg: 60 * f, pierce: 999, life: (W + 260) / 640, kind: 'horse', hits: new Set(), knock: 240 });
     banner('虎豹骑！', ''); }
@@ -1741,7 +1718,7 @@ function update(dt) {
   if (ml > 0.15) { p.fx = mx / ml; p.fy = my / ml; }
   p.iframes -= dt;
   p.hp = Math.min(p.maxHp, p.hp + S.regen * dt);
-  G.windT = Math.max(0, G.windT - dt); G.xlT = Math.max(0, (G.xlT || 0) - dt); G.fjT = Math.max(0, (G.fjT || 0) - dt);
+  G.windT = Math.max(0, G.windT - dt); G.xlT = Math.max(0, (G.xlT || 0) - dt); G.hbT = Math.max(0, (G.hbT || 0) - dt); G.fjT = Math.max(0, (G.fjT || 0) - dt);
   G.fearT = Math.max(0, G.fearT - dt);
   G.kongCd = Math.max(0, G.kongCd - dt);
   if (G.strats.includes('kongcheng') && G.kongCd <= 0 && p.hp < p.maxHp * 0.2) { G.fearT = 5; G.kongCd = 60; banner('空城计', '敌军疑有伏兵，不敢靠近'); }
@@ -2201,7 +2178,7 @@ function showAuth(msg, ok) {
 function showTitle() {
   if (pendingUpdate) { location.replace(location.pathname + '?v=' + pendingUpdate); return; }
   G = null; pauseBtn.style.display = 'none'; skillBtn.style.display = 'none'; ov.dataset.screen = '';
-  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v${GAME_VERSION} · 蜀线第一章 + 主线 3 场</div>
+  ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v${GAME_VERSION} · 蜀线前三章 + 主线 10 场</div>${save.salvNote ? `<div class="sub" style="color:#2f7d4a">装备整理：${save.salvNote} 件旧散件已自动分解成军功</div>` : ''}
     <div class="sub" id="stam" style="margin:0 0 4px;font-weight:700;color:#8f1d14">${staminaText()}</div>
     <button class="btn" data-act="select">出征</button>
     <button class="btn alt" data-act="camp">营帐（军功 ${save.merit}）</button>
@@ -2293,7 +2270,7 @@ function showCamp() {
       const on = save.equip[ITEMS[it.t].slot] === it.id, R = RARITY[it.r];
       return `<div class="card" style="cursor:default;margin:4px 0;padding:8px"><span class="icon" style="width:38px;height:38px;font-size:18px;border-color:${R.c};color:${R.c}">${ITEMS[it.t].ch}</span><span style="flex:1"><span class="ct" style="font-size:15px;color:${R.c}">【${R.n}】${ITEMS[it.t].name}</span><span class="tag">${SLOTS[ITEMS[it.t].slot]}</span><div class="cd">${itemDesc(it)}</div></span>
         <span style="display:flex;flex-direction:column;gap:4px">${on ? `<button class="btn alt" style="width:auto;margin:0;padding:5px 8px;font-size:13px" data-act="unequip" data-id="${it.id}">卸下</button>` : `<button class="btn" style="width:auto;margin:0;padding:5px 8px;font-size:13px" data-act="equip" data-id="${it.id}">穿戴</button><button class="btn alt" style="width:auto;margin:0;padding:5px 8px;font-size:13px" data-act="salvage" data-id="${it.id}">分解 +${salvageValue(it)}</button>`}</span></div>`;
-    }).join('') : '<div class="small">还没有装备。主线战役的精英和 Boss 会掉装备，Boss 掉落的品质更高。兵刃、头盔、甲胄、战靴可以凑成套装：太平道（黄巾之乱）、西凉（汜水关、虎牢关的华雄）、飞将（虎牢关的吕布）。</div>';
+    }).join('') : '<div class="small">还没有装备。主线战役的精英和 Boss 掉本场的套装件（兵刃、头盔、甲胄、战靴），副线每章的章末 Boss 掉一件宝物。</div>';
   }
   ov.innerHTML = `<div class="panel"><h2>营帐</h2><div class="sub">军功：<b>${save.merit}</b></div><div class="row" style="margin-bottom:10px">${tabs}</div>${enhMsg && campTab === 'equip' ? `<div class="sub" style="color:${enhMsg.includes('失败') ? '#b3261e' : '#2f7d4a'}">${enhMsg}</div>` : ''}${body}
     <button class="btn" data-act="select">出征</button><button class="btn alt" data-act="title">返回</button></div>`;
@@ -2302,6 +2279,7 @@ function showCamp() {
 ov.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   const act = b.dataset.act;
+  if (save.salvNote && (act === 'select' || act === 'camp')) { save.salvNote = 0; store(); }
   if (act === 'select') showSelect();
   else if (act === 'camp') showCamp();
   else if (act === 'title') showTitle();

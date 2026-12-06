@@ -67,7 +67,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.35';
+const GAME_VERSION = '0.36';
 let pendingUpdate = null;
 const SPEED = Math.max(0.1, Math.min(20, parseFloat(qs.get('speed')) || 1));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -295,11 +295,39 @@ const WEAPONS = {
   caltrop: { name: '铁蒺藜', ch: '蒺', desc: l => `在脚下撒铁蒺藜，踩中的敌人减速，每秒伤害 ${22 + l * 8}` },
   cavalry: { name: '骑兵冲阵', ch: '骑', desc: l => `每 ${(8 - l * 0.6).toFixed(1)} 秒召唤 ${3 + l} 骑横穿战场，每骑伤害 ${25 + l * 10}` },
 };
+// 进化：满级 + 1 将星。mul = 伤害倍率（老三件自带数值，不再乘）
 const EVO = {
-  xbow: { need: 'guwu', name: '元戎弩', ch: '元', desc: '一次十连射，箭矢穿透 3 名敌人' },
-  oil: { need: 'yuanmou', name: '赤焰连营', ch: '焰', desc: '一次投三罐，火海更大更久' },
-  drum: { need: 'jianjia', name: '雷鼓', ch: '雷', desc: '震波范围翻倍并使敌人眩晕 1 秒' },
+  xbow: { name: '元戎弩', ch: '元', desc: '一次十连射，箭矢穿透 3 名敌人', mul: 1 },
+  oil: { name: '赤焰连营', ch: '焰', desc: '一次投三罐，火海更大更久', mul: 1 },
+  drum: { name: '雷鼓', ch: '雷', desc: '震波范围翻倍并使敌人眩晕 1 秒', mul: 1 },
+  blade: { name: '青龙出水', ch: '龙', desc: '伤害 +25%，每次横斩再放出一道贯穿刀气' },
+  halberd: { name: '无双乱舞', ch: '舞', desc: '伤害 +25%，横扫后再震出一圈更大的冲击波' },
+  yitian: { name: '倚天屠龙', ch: '屠', desc: '伤害 +25%，剑气左右各多一道' },
+  guding: { name: '破军', ch: '破', desc: '伤害 +25%，重劈处裂地 2 秒持续伤害' },
+  xdao: { name: '刚烈', ch: '烈', desc: '伤害 +25%，劈砍后再回身环斩一周' },
+  tiebian: { name: '霸鞭', ch: '霸', desc: '伤害 +25%，鞭子四面横抽并眩晕' },
+  dunji: { name: '铁壁', ch: '壁', desc: '伤害 +25%，每次撞击后 1.5 秒受到伤害 -30%' },
+  jijian: { name: '剑阵', ch: '阵', desc: '伤害 +25%，每次多飞出一把剑' },
+  longdan: { name: '龙胆', ch: '胆', desc: '伤害 +25%，每轮多刺 2 枪' },
+  shuanggu: { name: '三英', ch: '英', desc: '伤害 +25%，每轮多挥一剑' },
+  shemao: { name: '燕人怒', ch: '怒', desc: '伤害 +25%，每次突刺后再刺一次' },
+  fan: { name: '八阵风', ch: '阵', desc: '伤害 +25%，风刃左右各多一道' },
+  shield: { name: '藤甲阵', ch: '藤', desc: '伤害 +25%，藤牌 +2 面' },
+  caltrop: { name: '天罗地网', ch: '网', desc: '伤害 +25%，每次撒三片铁蒺藜' },
+  cavalry: { name: '虎豹骑', ch: '豹', desc: '伤害 +25%，冲阵冷却缩短 40%' },
 };
+const PEVO = {
+  jixing: { name: '神行', ch: '神', desc: '移速再 +15%，移动中 15% 几率闪开伤害' },
+  jianjia: { name: '铁甲', ch: '铁', desc: '防御 +25' },
+  guwu: { name: '激昂', ch: '昂', desc: '冷却再 -10%' },
+  yuanmou: { name: '运筹帷幄', ch: '筹', desc: '攻击范围再 +20%' },
+  tuntian: { name: '积粮', ch: '粮', desc: '每秒回血再 +1.5' },
+  chihou: { name: '千里眼', ch: '眼', desc: '拾取范围翻倍，每 20 秒吸取全场经验' },
+  zhongshang: { name: '封侯', ch: '侯', desc: '经验再 +25%，本局军功 +20%' },
+  lianhuan: { name: '连环计', ch: '计', desc: '投射物数量再 +1' },
+};
+const evoMul = w => w.evo ? (EVO[w.id].mul || 1.25) : 1;
+const PE = id => G && G.pevo && G.pevo[id] ? 1 : 0;
 const PASSIVES = {
   jixing: { name: '疾行', ch: '疾', desc: '移动速度 +8%' },
   jianjia: { name: '坚甲', ch: '甲', desc: '受到伤害 -1' },
@@ -569,8 +597,8 @@ const ETYPES = {
   chengyuanzhi: { name: '程远志', ch: '程', color: '#8a6a3a', hp: 420, speed: 64, dmg: 14, r: 21, xp: 20, elite: true, charger: true },
   dengmao: { name: '邓茂', ch: '邓', color: '#a35a2a', hp: 300, speed: 80, dmg: 12, r: 20, xp: 15, elite: true, charger: true, dashMul: 5 },
   bocai: { name: '波才', ch: '波', color: '#b07a2a', hp: 520, speed: 52, dmg: 14, r: 21, xp: 20, elite: true, caster: true },
-  liangboss: { name: '张梁', ch: '梁', color: '#9c2f2f', hp: 4200, speed: 70, dmg: 20, r: 28, xp: 0, boss: true, charger: true, dashMul: 5 },
-  huaboss: { name: '华雄', ch: '华', color: '#6a3a2a', hp: 4200, speed: 78, dmg: 20, r: 28, xp: 0, boss: true, charger: true, dashMul: 5 },
+  liangboss: { name: '张梁', ch: '梁', color: '#9c2f2f', hp: 5500, speed: 70, dmg: 20, r: 28, xp: 0, boss: true, charger: true, dashMul: 5 },
+  huaboss: { name: '华雄', ch: '华', color: '#6a3a2a', hp: 5500, speed: 78, dmg: 20, r: 28, xp: 0, boss: true, charger: true, dashMul: 5 },
   lvbu: { name: '吕布', ch: '吕', color: '#7a1010', hp: 6500, speed: 85, dmg: 24, r: 30, xp: 0, boss: true, charger: true, dashMul: 6 },
   // 袁绍军
   jz: { name: '冀州兵', ch: '冀', color: '#4a5a8a', hp: 12, speed: 58, dmg: 9, r: 12, xp: 1 },
@@ -939,11 +967,16 @@ function chibi(g, L, part, fr) {
     g.beginPath(); g.moveTo(5, -22); g.bezierCurveTo(16, -40, 26, -48, 30, -40); g.stroke();
   }
   const w = L.wpn, pole = '#6b4a2a', steel = '#c9ced6';
-  const longPole = { guandao: -34, ji: -34, spear: -26, staff: -34, bigblade: -30 };
+  const longPole = { guandao: -26, ji: -34, spear: -26, staff: -34, bigblade: -30 };
   if (!doW) {} else if (longPole[w]) {
     g.strokeStyle = w === 'ji' ? '#3a2a1a' : pole; g.lineWidth = 3; g.beginPath(); g.moveTo(15, 18); g.lineTo(15, longPole[w]); g.stroke();
     g.beginPath();
-    if (w === 'guandao') { g.moveTo(15, -30); g.quadraticCurveTo(30, -38, 26, -52); g.quadraticCurveTo(20, -42, 13, -44); g.closePath(); fill(steel); }
+    if (w === 'guandao') {
+      g.beginPath(); g.moveTo(15, -25); g.quadraticCurveTo(36, -30, 33, -48); g.quadraticCurveTo(32, -56, 23, -61); g.quadraticCurveTo(25, -55, 21, -50); g.quadraticCurveTo(17, -46, 15, -40); g.closePath(); fill(steel);
+      g.beginPath(); g.moveTo(15, -42); g.lineTo(8, -47); g.lineTo(11, -40); g.lineTo(15, -36); g.closePath(); fill(steel);
+      g.strokeStyle = '#2f8a4a'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(18, -30); g.quadraticCurveTo(29, -34, 28, -46); g.stroke();
+      g.beginPath(); g.arc(15, -25, 3.2, 0, Math.PI * 2); fill('#2f8a4a');
+      g.fillStyle = '#b3261e'; g.beginPath(); g.moveTo(13, -23); g.quadraticCurveTo(8, -16, 9, -10); g.lineTo(13, -14); g.lineTo(16, -9); g.quadraticCurveTo(18, -16, 16, -23); g.closePath(); g.fill(); }
     else if (w === 'bigblade') { g.moveTo(15, -26); g.quadraticCurveTo(28, -30, 24, -46); g.lineTo(13, -38); g.closePath(); fill(steel); }
     else if (w === 'ji') { g.moveTo(15, -48); g.lineTo(12, -34); g.lineTo(18, -34); g.closePath(); fill(steel); g.beginPath(); g.moveTo(16, -36); g.quadraticCurveTo(28, -40, 26, -28); g.quadraticCurveTo(22, -32, 16, -31); fill(steel); g.beginPath(); g.moveTo(14, -36); g.quadraticCurveTo(2, -40, 4, -28); g.quadraticCurveTo(8, -32, 14, -31); fill(steel); }
     else if (w === 'staff') { g.arc(15, -38, 5, 0, Math.PI * 2); g.strokeStyle = '#e0b020'; g.lineWidth = 2.5; g.stroke(); }
@@ -1357,14 +1390,14 @@ function computeStats() {
     dmgH: (h.id === 'caocao' ? 1 + Math.min(0.3 + 0.1 * T('c_xiong'), Math.floor(G.kills / 100) * 0.02) : 1) * (h.id === 'sunjian' && G.p.hp > G.p.maxHp * 0.7 ? 1.2 + 0.1 * T('s_wei') : 1)
       * (h.id === 'xiahoudun' && G.glT > 0 ? 1.3 + 0.1 * T('h_gang') : 1) * (h.id === 'gaoshun' && zyNear() >= 5 ? 1.2 + 0.2 * T('o_wei') : 1),
     dmgZ: h.id === 'zhaoyun' ? 1 + Math.min(0.3 + 0.1 * T('y_po'), 0.02 * zyNear()) : 1,
-    cd: h.cdMul * (1 - 0.06 * (p.guwu || 0)) * (1 + G.mods.cd) * (G.fjT > 0 ? 0.5 : 1) * (h.id === 'huanggai' ? 1 - (0.3 + 0.1 * T('k_lao')) * (1 - G.p.hp / G.p.maxHp) : 1),
-    area: 1 + 0.1 * (p.yuanmou || 0) + G.mods.area,
-    speed: h.speed * (1 + 0.08 * (p.jixing || 0) + G.mods.speed + 0.1 * T('l_chitu') + 0.1 * T('y_ma') + 0.05 * T('x_you')) * (G.qjT > 0 ? 1.7 : 1),
+    cd: h.cdMul * (1 - 0.06 * (p.guwu || 0) - 0.1 * PE('guwu')) * (1 + G.mods.cd) * (G.fjT > 0 ? 0.5 : 1) * (h.id === 'huanggai' ? 1 - (0.3 + 0.1 * T('k_lao')) * (1 - G.p.hp / G.p.maxHp) : 1),
+    area: 1 + 0.1 * (p.yuanmou || 0) + 0.2 * PE('yuanmou') + G.mods.area,
+    speed: h.speed * (1 + 0.08 * (p.jixing || 0) + 0.15 * PE('jixing') + G.mods.speed + 0.1 * T('l_chitu') + 0.1 * T('y_ma') + 0.05 * T('x_you')) * (G.qjT > 0 ? 1.7 : 1),
     armor: (p.jianjia || 0) + G.mods.armor + (h.id === 'gaoshun' ? 2 + T('o_jia') : 0) + (h.id === 'huanggai' ? 2 * T('k_jia') : 0),
-    regen: 0.3 * (p.tuntian || 0) + 0.2 * t.liang + G.mods.regen + (h.id === 'liubei' ? 0.5 + 0.5 * T('d_de') : 0) + (h.id === 'huanggai' ? 0.5 * T('k_zhong') : 0),
-    pickup: 90 * (1 + 0.25 * (p.chihou || 0) + 0.12 * t.liang + G.mods.pickup),
-    xp: 1 + 0.08 * (p.zhongshang || 0) + 0.06 * t.mou + G.mods.xp + (h.id === 'sunjian' ? 0.15 * T('s_xi') : 0),
-    amount: (p.lianhuan || 0),
+    regen: 0.3 * (p.tuntian || 0) + 1.5 * PE('tuntian') + 0.2 * t.liang + G.mods.regen + (h.id === 'liubei' ? 0.5 + 0.5 * T('d_de') : 0) + (h.id === 'huanggai' ? 0.5 * T('k_zhong') : 0),
+    pickup: 90 * (1 + 0.25 * (p.chihou || 0) + 0.12 * t.liang + G.mods.pickup) * (1 + PE('chihou')),
+    xp: 1 + 0.08 * (p.zhongshang || 0) + 0.25 * PE('zhongshang') + 0.06 * t.mou + G.mods.xp + (h.id === 'sunjian' ? 0.15 * T('s_xi') : 0),
+    amount: (p.lianhuan || 0) + PE('lianhuan'),
   };
 }
 function banner(text, sub) { G.banner = { text, sub: sub || '', t: 3 }; }
@@ -1407,7 +1440,7 @@ function nearest(x, y, maxR, exclude) {
 function hit(e, dmg, o) {
   if (e.dead) return;
   o = o || {};
-  let d = dmg * S.dmg * S.dmgZ * S.dmgH;
+  let d = dmg * S.dmg * S.dmgZ * S.dmgH * (G.wMul || 1);
   if (G.lingT > 0) d *= T('c_wei') ? 1.5 : 1.25;
   if (G.hero.id === 'xiahoudun' && T('h_du') && Math.random() < 0.1) d *= 2;
   if (G.mods.special.qixing && Math.random() < 0.06 * G.mods.special.qixing) { d *= 2; addText(e.x + 14, e.y - e.r - 14, '暴击', '#d4a017'); }
@@ -1472,7 +1505,9 @@ function hurtPlayer(d) {
   if (G.xzT > 0) d *= T('o_tie') ? 0.25 : 0.4;
   if (G.hero.id === 'xiahoudun') G.glT = T('h_chang') ? 5 : 3;
   if (G.mods.special.xianzhen && p.hp < p.maxHp * 0.5) d *= 1 - Math.min(0.6, 0.3 * G.mods.special.xianzhen);
-  d *= defMul(G.def || 0, G.L || 10);
+  if (PE('jixing') && p.moving && Math.random() < 0.15) { addText(p.x, p.y - 22, '闪', '#2b5d8a'); p.iframes = 0.3; return; }
+  if (G.tbT > 0) d *= 0.7;
+  d *= defMul((G.def || 0) + 25 * PE('jianjia'), G.L || 10);
   d = Math.max(1, Math.round(Math.max(d * 0.7, d - S.armor))); // 护甲最多抵掉 30%
   if (G.mods.special.hebei) G.hbT = 3 * G.mods.special.hebei;
   p.hp -= d; p.iframes = 0.45; G.shake = 0.15; sfx('hurt');
@@ -1489,7 +1524,7 @@ function spawn(typeId, x, y, hpMul) {
     x = G.p.x + Math.cos(a) * R; y = G.p.y + Math.sin(a) * R;
   }
   const tm = G.t / 60;
-  const m = hpMul || (ty.elite || ty.boss ? G.eF : (1 + tm * 0.45) * G.hpF);
+  const m = hpMul || (ty.boss ? G.eF * 1.3 : ty.elite ? G.eF : (1 + tm * 0.45) * G.hpF); // v0.36：进化后输出变高，Boss 血 ×1.3
   const e = { typeId, type: ty, x, y, r: ty.r, hp: ty.hp * m, maxHp: ty.hp * m, kvx: 0, kvy: 0, stun: 0, slowT: 0, flash: 0, t: rand(0, 2), state: 'walk', st: 0, dead: false, shieldHit: 0 };
   G.enemies.push(e);
   return e;
@@ -1540,15 +1575,41 @@ function wcd(base) { return base * S.cd; }
 function updateWeapons(dt) {
   const p = G.p;
   for (const w of G.weapons) {
-    if (w.id === 'shield') { updateShield(w, dt); continue; }
+    G.wMul = evoMul(w); const ns = G.shots.length, nz = G.zones.length;
+    fireWeapon(w, dt, p);
+    if (G.wMul !== 1) { for (let i = ns; i < G.shots.length; i++) { const s = G.shots[i]; if (s.dmg) s.dmg *= G.wMul; if (s.zone) s.zone.dps *= G.wMul; s.evoed = 1; } for (let i = nz; i < G.zones.length; i++) G.zones[i].dps *= G.wMul; }
+    G.wMul = 1;
+  }
+}
+function evoPost(w, p) {
+  if (!w.evo) return;
+  const id = w.id, ns = G.shots.length;
+  if (id === 'blade') { const a = Math.atan2(p.fy, p.fx), L = w.lvl; G.shots.push({ x: p.x, y: p.y, vx: Math.cos(a) * 460, vy: Math.sin(a) * 460, r: 20 * S.area, dmg: (14 + L * 6 + 10) * 0.8, pierce: 999, life: 0.9, kind: 'qi', hits: new Set() }); }
+  else if (id === 'halberd') { const R = 170 * S.area; G.fx.push({ k: 'ring', x: p.x, y: p.y, r: 0, R, t: 0.3, T: 0.3, c: '#7a1010' }); query(p.x, p.y, R, e => { const d = Math.hypot(e.x - p.x, e.y - p.y) || 1; hit(e, (22 + w.lvl * 8) * 0.6, { kx: (e.x - p.x) / d * 200, ky: (e.y - p.y) / d * 200 }); }); }
+  else if (id === 'guding') { const a = aimAng(200); G.zones.push({ x: p.x + Math.cos(a) * 70, y: p.y + Math.sin(a) * 70, r: 70 * S.area, dps: 20 + w.lvl * 4, life: 2, T: 2, kind: 'trail', tick: 0 }); }
+  else if (id === 'xdao') { const R = (90 + w.lvl * 8) * S.area * 0.8; G.fx.push({ k: 'ring', x: p.x, y: p.y, r: 0, R, t: 0.25, T: 0.25, c: '#2a3a5a' }); query(p.x, p.y, R, e => hit(e, (18 + w.lvl * 7) * 0.5, {})); }
+  else if (id === 'tiebian') { const R = (120 + w.lvl * 10) * S.area, a = aimAng(R + 40); for (const k of [0.5, -0.5]) coneHit(a + Math.PI * k, R, 0.45, (15 + w.lvl * 6) * 0.6, 120, '122,58,26', { stun: 0.6 }); }
+  else if (id === 'dunji') G.tbT = 1.5;
+  else if (id === 'jijian') xushuSword(w, new Set());
+  else if (id === 'longdan') w.pokes = (w.pokes || 0) + 2;
+  else if (id === 'shuanggu') liubeiSlash(w, 0);
+  else if (id === 'shemao') { if (!(w.rep > 0)) w.rep = 0.16; }
+  else if (id === 'yitian' || id === 'fan') { const add = []; for (let i = G.evoBase; i < ns; i++) { const s0 = G.shots[i]; if (s0.kind === 'jar') continue; for (const da of [-0.3, 0.3]) { const c = Math.cos(da), sn = Math.sin(da); add.push(Object.assign({}, s0, { dmg: s0.dmg * 0.4, vx: s0.vx * c - s0.vy * sn, vy: s0.vx * sn + s0.vy * c, hits: new Set(), target: null })); } } G.shots.push(...add.slice(0, 8)); }
+  else if (id === 'caltrop') { const z = G.zones[G.zones.length - 1]; if (z && z.kind === 'trap') for (const k of [-1, 1]) G.zones.push(Object.assign({}, z, { x: z.x + k * 46, y: z.y + rand(-20, 20) })); }
+  else if (id === 'cavalry') w.t *= 0.6;
+}
+function fireWeapon(w, dt, p) {
+  {
+    if (w.id === 'shield') { updateShield(w, dt); return; }
     if (w.second > 0) { w.second -= dt; if (w.second <= 0) halberdSweep(w); }
     if (w.rep > 0) { w.rep -= dt; if (w.rep <= 0) shemaoThrust(w); }
     if (w.pokes > 0) { w.pokeT -= dt; if (w.pokeT <= 0) { w.pokeT = 0.09; w.pokes--; zhaoPoke(w); } }
     if (w.rep3 > 0) { w.rep3 -= dt; if (w.rep3 <= 0) xdaoChop(w); }
     if (w.rep2 > 0) { w.rep2 -= dt; if (w.rep2 <= 0) liubeiSlash(w, 1); }
     w.t -= dt;
-    if (w.t > 0) continue;
+    if (w.t > 0) return;
     if (w.id === G.hero.weapon) G.p.swingT = 0.32;
+    G.evoBase = G.shots.length;
     const L = w.lvl;
     switch (w.id) {
       case 'halberd': {
@@ -1675,6 +1736,7 @@ function updateWeapons(dt) {
         break;
       }
     }
+    evoPost(w, p);
   }
 }
 function aimAng(range) { const p = G.p, tg = nearest(p.x, p.y, range); return tg ? Math.atan2(tg.y - p.y, tg.x - p.x) : Math.atan2(p.fy, p.fx); }
@@ -1733,7 +1795,7 @@ function halberdSweep(w) {
   query(p.x, p.y, R, e => { const d = Math.hypot(e.x - p.x, e.y - p.y) || 1; hit(e, dmg, { kx: (e.x - p.x) / d * 200, ky: (e.y - p.y) / d * 200 }); });
 }
 function updateShield(w, dt) {
-  const p = G.p, n = 1 + Math.floor((w.lvl + 1) / 2) + S.amount, R = 72 * S.area;
+  const p = G.p, n = 1 + Math.floor((w.lvl + 1) / 2) + S.amount + (w.evo ? 2 : 0), R = 72 * S.area;
   w.a = (w.a || 0) + dt * 3.2;
   w.pos = [];
   for (let i = 0; i < n; i++) {
@@ -2078,7 +2140,8 @@ function update(dt) {
   } else {
     p.x += mx * S.speed * dt; p.y += my * S.speed * dt;
   }
-  p.moving = ml > 0.15 || !!G.dash; if (p.moving) p.walkPh = (p.walkPh || 0) + dt * 13; if (p.swingT > 0) p.swingT -= dt;
+  p.moving = ml > 0.15 || !!G.dash; if (p.moving) p.walkPh = (p.walkPh || 0) + dt * 13; if (p.swingT > 0) p.swingT -= dt; if (G.tbT > 0) G.tbT -= dt;
+  if (PE('chihou')) { G.vacT = (G.vacT || 20) - dt; if (G.vacT <= 0) { G.vacT = 20; for (const gm of G.gems) if (gm.kind === 'xp') gm.mag = true; banner('千里眼', '吸取全场经验'); } }
   if (ml > 0.15) { p.fx = mx / ml; p.fy = my / ml; }
   p.iframes -= dt;
   p.hp = Math.min(p.maxHp, p.hp + S.regen * dt);
@@ -2347,7 +2410,7 @@ function drawHud() {
   let ix = 12;
   for (const w of G.weapons) { const ch = w.evo ? EVO[w.id].ch : WEAPONS[w.id].ch; drawSprite(ch, w.evo ? '#b3261e' : '#5a4632', 10, ix + 10, top + 66); ix += 24; }
   ix = 12;
-  for (const k in G.passives) { drawSprite(PASSIVES[k].ch, '#2b5d8a', 9, ix + 10, top + 89); ix += 22; }
+  for (const k in G.passives) { drawSprite(PE(k) ? PEVO[k].ch : PASSIVES[k].ch, PE(k) ? '#b3261e' : '#2b5d8a', 9, ix + 10, top + 89); ix += 22; }
   for (const k of G.strats) { drawSprite(STRATS[k].ch, '#2f7d4a', 9, ix + 10, top + 89); ix += 22; }
   // 士气
   const mw = Math.min(220, W * 0.5), my = H - 22;
@@ -2383,7 +2446,8 @@ function drawTitleBg() {
 }
 
 // ====================== 升级 ======================
-function canEvo(w) { const ev = EVO[w.id]; return ev && !w.evo && w.lvl >= MAXLV && (G.passives[ev.need] || 0) >= 1 && G.stars > 0; }
+function canEvo(w) { return EVO[w.id] && !w.evo && w.lvl >= MAXLV && G.stars > 0; }
+function canPEvo(id) { return PEVO[id] && !PE(id) && (G.passives[id] || 0) >= (PASSIVES[id].max || MAXLV) && G.stars > 0; }
 function genCards() {
   const pool = [], evo = [];
   for (const w of G.weapons) {
@@ -2396,6 +2460,7 @@ function genCards() {
     if (!G.weapons.find(w => w.id === id)) pool.push({ kind: 'wnew', id });
   }
   const pc = Object.keys(G.passives).length;
+  for (const id in G.passives) if (canPEvo(id)) evo.push({ kind: 'pevo', id });
   for (const id in PASSIVES) {
     const l = G.passives[id] || 0, mx = PASSIVES[id].max || MAXLV;
     if (l > 0 && l < mx) pool.push({ kind: 'pup', id });
@@ -2413,9 +2478,10 @@ function genCards() {
 function cardHtml(c, i) {
   let ch, name, desc, cls = '', tag = '';
   if (c.kind === 'evo') { const e = EVO[c.id]; ch = e.ch; name = e.name; desc = `${WEAPONS[c.id].name}进化：${e.desc}（消耗 1 将星）`; cls = 'evo'; tag = '进化'; }
+  else if (c.kind === 'pevo') { const e = PEVO[c.id]; ch = e.ch; name = e.name; desc = `${PASSIVES[c.id].name}进化：${e.desc}（消耗 1 将星）`; cls = 'evo'; tag = '进化'; }
   else if (c.kind === 'wup') { const w = G.weapons.find(x => x.id === c.id), d = WEAPONS[c.id]; ch = d.ch; name = d.name; desc = d.desc(w.lvl + 1); tag = `Lv ${w.lvl} → ${w.lvl + 1}`; }
-  else if (c.kind === 'wnew') { const d = WEAPONS[c.id]; ch = d.ch; name = d.name; desc = d.desc(1); tag = '新兵器'; if (EVO[c.id]) desc += `　〔满级 + ${PASSIVES[EVO[c.id].need].name} + 将星 可进化〕`; }
-  else if (c.kind === 'pup' || c.kind === 'pnew') { const d = PASSIVES[c.id], l = G.passives[c.id] || 0; ch = d.ch; name = d.name; desc = d.desc; tag = l ? `Lv ${l} → ${l + 1}` : '新兵法'; }
+  else if (c.kind === 'wnew') { const d = WEAPONS[c.id]; ch = d.ch; name = d.name; desc = d.desc(1); tag = '新兵器'; if (EVO[c.id]) desc += `　〔满级 + 将星可进化：${EVO[c.id].name}〕`; }
+  else if (c.kind === 'pup' || c.kind === 'pnew') { const d = PASSIVES[c.id], l = G.passives[c.id] || 0; ch = d.ch; name = d.name; desc = d.desc + (c.kind === 'pnew' && PEVO[c.id] ? `　〔满级 + 将星可进化：${PEVO[c.id].name}〕` : ''); tag = l ? `Lv ${l} → ${l + 1}` : '新兵法'; }
   else if (c.kind === 'strat') { const d = STRATS[c.id]; ch = d.ch; name = d.name; desc = d.desc; cls = 'strat'; tag = '谋略'; }
   else if (c.kind === 'heal') { ch = '粮'; name = '犒劳'; desc = '回复 40% 生命'; }
   else { ch = '功'; name = '军饷'; desc = '本局结算军功 +10'; }
@@ -2431,6 +2497,7 @@ function showLevelUp() {
 }
 function applyCard(c) {
   if (c.kind === 'evo') { const w = G.weapons.find(x => x.id === c.id); w.evo = true; G.stars--; banner(`进化：${EVO[c.id].name}`, EVO[c.id].desc); }
+  else if (c.kind === 'pevo') { G.pevo = G.pevo || {}; G.pevo[c.id] = true; G.stars--; banner(`进化：${PEVO[c.id].name}`, PEVO[c.id].desc); }
   else if (c.kind === 'wup') G.weapons.find(x => x.id === c.id).lvl++;
   else if (c.kind === 'wnew') G.weapons.push({ id: c.id, lvl: 1, t: 0.2, evo: false });
   else if (c.kind === 'pup' || c.kind === 'pnew') G.passives[c.id] = (G.passives[c.id] || 0) + 1;
@@ -2492,7 +2559,7 @@ function endRun(win, how) {
   G.state = 'over'; G.paused = true;
   pauseBtn.style.display = 'none'; skillBtn.style.display = 'none';
   const mins = Math.floor(G.t / 60);
-  const merit = Math.round(G.kills * 0.1 + mins * 5 + G.elitesKilled * 15 + (G.bossKilled ? 60 : 0) + (win ? (how === 'boss' ? 40 : 20) : 0) + (G.bonusMerit || 0));
+  const merit = Math.round((G.kills * 0.1 + mins * 5 + G.elitesKilled * 15 + (G.bossKilled ? 60 : 0) + (win ? (how === 'boss' ? 40 : 20) : 0) + (G.bonusMerit || 0)) * (PE('zhongshang') ? 1.2 : 1));
   const lootHtml = G.loot.map(it => `<div class="stat"><span style="color:${RARITY[it.r].c}">【${RARITY[it.r].n}】${ITEMS[it.t].name}</span><span style="font-size:12px;text-align:right">${itemDesc(it)}</span></div>`).join('');
   for (const it of G.loot) { it.id = save.nextId++; save.inv.push(it); }
   let autoSalv = 0;

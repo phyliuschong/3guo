@@ -19,7 +19,8 @@
   #skillBtn{bottom:calc(env(safe-area-inset-bottom) + 28px);right:22px;width:84px;height:84px;font-size:15px;line-height:1.2;text-align:center;opacity:.45}
   #skillBtn.ready{opacity:1;background:#b3261e;color:#fff6e0;border-color:#5a120d;box-shadow:0 0 18px #ffb04080}
   #ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(20,15,10,.72);padding:16px;box-sizing:border-box;overflow:auto}
-  .panel{background:#f3e9d2;border:3px solid #2a2118;border-radius:10px;max-width:460px;width:100%;padding:18px 16px;box-sizing:border-box;box-shadow:0 10px 40px #000a;max-height:100%;overflow:auto}
+  .panel{background:#f3e9d2;border:3px solid #2a2118;border-radius:10px;max-width:460px;width:100%;padding:18px 16px;box-sizing:border-box;box-shadow:0 10px 40px #000a;max-height:100%;overflow:auto;position:relative;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  #stageList .card,.panel .btn{scroll-margin-bottom:120px}
   .panel h1{margin:0 0 4px;font-size:40px;text-align:center;letter-spacing:6px;color:#8f1d14}
   .panel h2{margin:0 0 12px;font-size:22px;text-align:center}
   .sub{text-align:center;color:#6b5a3a;margin-bottom:14px;font-size:14px}
@@ -66,7 +67,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.30';
+const GAME_VERSION = '0.31';
 let pendingUpdate = null;
 const SPEED = Math.max(0.1, Math.min(20, parseFloat(qs.get('speed')) || 1));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -2525,15 +2526,24 @@ function showSelect() {
         return `<button class="card ${selStage === st.id ? 'sel' : ''}" data-act="stage" data-id="${st.id}"><span class="icon">${st.no}</span><span><span class="ct">${st.name}</span><span class="tag">${(st.len / 60)} 分钟${tag}　难度 ${st.lv}${save.cleared[st.id] ? '　已通关' : ''}</span><div class="cd">${st.goal}</div></span></button>`; }).join(''); }).join(''); }
   if (!heroOpen(HEROES[selHero])) selHero = 'guan';
   if (!stageOpen(STAGES[selStage])) selStage = 'shu1';
-  ov.innerHTML = `<div class="panel"><h2>选择武将</h2>${Object.values(HEROES).map(card).join('')}
-    <h2 style="margin-top:14px">选择关卡</h2><div class="row" style="margin-bottom:8px">${ltabs}</div><div id="stageList" style="max-height:46vh;overflow-y:auto">${lbody}</div>
-    ${selMsg ? `<div class="small" style="color:#b3261e;font-size:14px">${selMsg}</div>` : ''}
+  const keep = ov.dataset.sel === '1' ? { p: (ov.querySelector('.panel') || {}).scrollTop || 0, l: (document.getElementById('stageList') || {}).scrollTop || 0, line: ov.dataset.line } : null;
+  const chips = Object.values(HEROES).map(h => heroOpen(h) ? `<button class="btn ${selHero === h.id ? '' : 'alt'}" style="margin:0;padding:6px 2px;font-size:15px" data-act="hero" data-id="${h.id}">${h.name}</button>`
+    : `<button class="btn alt" style="margin:0;padding:6px 2px;font-size:15px;opacity:.4" disabled>？？</button>`).join('');
+  ov.innerHTML = `<div class="panel"><h2>选择武将</h2><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${chips}</div>${card(HEROES[selHero])}
+    <h2 style="margin-top:14px">选择关卡</h2><div class="row" style="margin-bottom:8px">${ltabs}</div><div id="stageList">${lbody}</div>
     ${(() => { const P = playerAttrs(selHero), L = STAGES[selStage].lv || 10, E = enemyAttrs(L);
       return `<div class="small" style="margin:8px 0 0;font-size:14px;color:#2a2118;text-align:left"><b style="color:#2b5d8a">我方 ${HEROES[selHero].name}</b>　攻击 ${P.atk}　生命 ${P.hp}　防御 ${P.def}　暴击 ${P.crit}%<br><b style="color:#8f1d14">敌军 难度 ${L}</b>　近战伤害 +${E.melee}　远程 +${E.ranged}　生命 ${E.hp}　防御 ${E.def}<br><span style="font-size:12px;color:#7a6a50">伤害加在兵种原有伤害上（例：黄巾力士 8+${E.melee}）；生命以基础血量 = 100 计。你打敌人 ×${(defMul(E.def)).toFixed(2)}，你的防御让受到的伤害 ×${defMul(P.def).toFixed(2)}</span></div>`; })()}
-    <div class="sub" id="stam" style="margin:10px 0 0;font-weight:700;color:#8f1d14">${staminaText()}</div>
-    <button class="btn" data-act="start">出征「${STAGES[selStage].name}」（消耗 ${STAGES[selStage].cost || ST_COST} 体力）</button><button class="btn alt" data-act="title">返回</button></div>`;
+    <div style="position:sticky;bottom:-18px;margin:10px -16px -18px;padding:8px 12px 10px;background:#f3e9d2;border-top:2px solid #2a2118;z-index:2">
+    ${selMsg ? `<div class="small" style="color:#b3261e;font-size:14px;margin:0 0 4px">${selMsg}</div>` : ''}
+    <div class="sub" id="stam" style="margin:0 0 6px;font-weight:700;color:#8f1d14">${staminaText()}</div>
+    <div class="row"><button class="btn" style="margin:0;flex:3;font-size:17px" data-act="start">出征「${STAGES[selStage].name}」（${STAGES[selStage].cost || ST_COST} 体力）</button><button class="btn alt" style="margin:0;flex:1;font-size:17px" data-act="title">返回</button></div></div></div>`;
   selMsg = '';
   showOv();
+  ov.dataset.sel = '1'; ov.dataset.line = selLine;
+  const pn = ov.querySelector('.panel'), sl = document.getElementById('stageList');
+  if (keep && keep.line === selLine) pn.scrollTop = keep.p;
+  else if (keep) pn.scrollTop = Math.max(0, sl.offsetTop - 120);
+  else { const cur = sl.querySelector('.card.sel'); if (cur) pn.scrollTop = Math.max(0, cur.offsetTop - pn.clientHeight / 2); }
 }
 let campTab = 'talent', campHero = 'guan', enhMsg = '';
 function techRank(h, id) { return save.heroes[h].tech[id] || 0; }
@@ -2595,6 +2605,7 @@ function showCamp() {
 ov.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   const act = b.dataset.act;
+  if (!['hero', 'stage', 'line'].includes(act)) ov.dataset.sel = '';
   if (save.salvNote && (act === 'select' || act === 'camp')) { save.salvNote = 0; store(); }
   if (act === 'select') showSelect();
   else if (act === 'camp') showCamp();

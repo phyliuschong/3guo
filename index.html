@@ -67,7 +67,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.36';
+const GAME_VERSION = '0.37';
 let pendingUpdate = null;
 const SPEED = Math.max(0.1, Math.min(20, parseFloat(qs.get('speed')) || 1));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1127,6 +1127,21 @@ function chibiImg(id, L, sc, part, fr) {
     c.ox = ox * sc; c.oy = oy * sc; c.w = W0 * sc; c.h = H0 * sc; chibiCache.set(key, c);
   }
   return c;
+}
+// 头像（营帐用）：截取 Q 版人物上半身，sil=true 时画成剪影
+const avatarCache = new Map();
+function avatarURL(id, sil) {
+  const k = id + (sil ? '|s' : ''); if (avatarCache.has(k)) return avatarCache.get(k);
+  const L = LOOK[id]; if (!L) return null;
+  const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d');
+  g.scale(96 / 56, 96 / 56); g.translate(28, 42); chibi(g, L, 'all');
+  if (sil) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#6b5a3a'; g.fillRect(0, 0, 96, 96); }
+  const u = c.toDataURL(); avatarCache.set(k, u); return u;
+}
+function avatarHtml(id, size, bg, sil, fallbackCh) {
+  const u = avatarURL(id, sil);
+  return u ? `<span class="icon" style="width:${size}px;height:${size}px;background:${bg};overflow:hidden;padding:0"><img src="${u}" style="width:100%;height:100%;display:block"></span>`
+    : `<span class="icon" style="width:${size}px;height:${size}px;font-size:${Math.round(size / 2)}px;background:${sil ? 'transparent' : bg};color:#fff">${sil ? '？' : fallbackCh}</span>`;
 }
 // anim: { walk: 走路相位（弧度，null 表示站立）, swing: 0~1 挥舞进度（0 表示不挥） }
 function drawPerson(id, x, y, r, flip, ring, anim) {
@@ -2688,7 +2703,7 @@ function showSelect() {
 let campTab = 'talent', campHero = 'guan', enhMsg = '';
 function techRank(h, id) { return save.heroes[h].tech[id] || 0; }
 function showCamp() {
-  const tabs = [['talent', '天赋'], ['attr', '属性'], ['tech', '武将'], ['equip', '装备'], ['codex', '名将']].map(([k, n]) => `<button class="btn ${campTab === k ? '' : 'alt'}" style="margin:0;padding:8px;font-size:16px" data-act="ctab" data-id="${k}">${n}</button>`).join('');
+  const tabs = [['talent', '天赋'], ['tech', '武将'], ['equip', '装备'], ['codex', '名将']].map(([k, n]) => `<button class="btn ${campTab === k ? '' : 'alt'}" style="margin:0;padding:8px;font-size:16px" data-act="ctab" data-id="${k}">${n}</button>`).join('');
   let body = '';
   if (campTab === 'talent') {
     body = TALENTS.map(t => { const l = save.talents[t.id], c = TCOST[l]; return `<div class="card" style="cursor:default"><span class="icon">${t.name}</span><span style="flex:1"><span class="ct">${t.name}</span><span class="tag">${l}/${TMAX}</span><div class="cd">${l ? t.desc(l) : '未修习'}${l < TMAX ? `<br>下一级：${t.desc(l + 1)}` : ''}</div></span>
@@ -2700,21 +2715,21 @@ function showCamp() {
     body += gs.map(g => { const got = g.ids.filter(id => save.codex[id] > 0).length, ok = got === g.ids.length;
       return `<div class="ct" style="margin:10px 0 4px">${g.name}　<span class="tag" style="color:${ok ? '#2f7d4a' : '#8f1d14'}">${got}/${g.ids.length}${ok ? '　已集齐' : ''}</span></div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px">` +
         g.ids.map(id => { const n = save.codex[id] || 0, T0 = ETYPES[id], sN = codexStar(id), nx = sN < 2 ? CODEX_STAR[sN] : 0;
-          return n ? `<div class="card" style="cursor:default;margin:0;padding:6px;gap:8px"><span class="icon" style="width:34px;height:34px;font-size:17px;background:${T0.color};color:#fff">${T0.ch}</span><span style="flex:1;min-width:0"><span class="ct" style="font-size:15px">${T0.name}${T0.boss ? '<span style="font-size:11px;color:#4a2a6a"> 主将</span>' : ''}</span><div class="cd" style="font-size:12px"><span style="color:#d4a017">${'★'.repeat(sN)}${'☆'.repeat(2 - sN)}</span> 击败 ${n}${nx ? `/${nx}` : ''}${sN ? `　伤害 +${CODEX_DMG[sN] * 100}%` : ''}</div></span></div>`
-            : `<div class="card" style="cursor:default;margin:0;padding:6px;gap:8px;opacity:.5"><span class="icon" style="width:34px;height:34px;font-size:17px">？</span><span style="flex:1;min-width:0"><span class="ct" style="font-size:15px">未收录</span><div class="cd" style="font-size:12px">出没：${g.src[id]}</div></span></div>`; }).join('') + '</div>'; }).join('');
-  } else if (campTab === 'attr') {
+          return n ? `<div class="card" style="cursor:default;margin:0;padding:6px;gap:8px">${avatarHtml(id, 42, '#fbf4e3', false, T0.ch)}<span style="flex:1;min-width:0"><span class="ct" style="font-size:15px">${T0.name}${T0.boss ? '<span style="font-size:11px;color:#4a2a6a"> 主将</span>' : ''}</span><div class="cd" style="font-size:12px"><span style="color:#d4a017">${'★'.repeat(sN)}${'☆'.repeat(2 - sN)}</span> 击败 ${n}${nx ? `/${nx}` : ''}${sN ? `　伤害 +${CODEX_DMG[sN] * 100}%` : ''}</div></span></div>`
+            : `<div class="card" style="cursor:default;margin:0;padding:6px;gap:8px;opacity:.5">${avatarHtml(id, 42, '#efe6cf', true, '')}<span style="flex:1;min-width:0"><span class="ct" style="font-size:15px">未收录</span><div class="cd" style="font-size:12px">出没：${g.src[id]}</div></span></div>`; }).join('') + '</div>'; }).join('');
+  } else if (campTab === 'tech') {
     const a = heroAttr(campHero), free = attrFree(campHero), PA = playerAttrs(campHero), hd = HEROES[campHero];
-    body = `<div class="row" style="margin-bottom:8px">${Object.values(HEROES).filter(heroOpen).map(x => `<button class="btn ${campHero === x.id ? '' : 'alt'}" style="margin:0;padding:6px;font-size:15px" data-act="chero" data-id="${x.id}">${x.name}</button>`).join('')}</div>
-      <div class="sub" style="margin-bottom:6px">${hd.name} 熟练 Lv ${save.heroes[campHero].lvl}　可用属性点 <b>${free}</b></div>`;
+    const hh = save.heroes[campHero];
+    body = `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px">${Object.values(HEROES).filter(heroOpen).map(x => `<button class="btn ${campHero === x.id ? '' : 'alt'}" style="margin:0;padding:4px 2px;font-size:14px;display:flex;flex-direction:column;align-items:center;gap:2px" data-act="chero" data-id="${x.id}">${avatarHtml(x.id, 40, '#fbf4e3', false, x.ch)}${x.name}</button>`).join('')}</div>
+      <div class="card" style="cursor:default">${avatarHtml(campHero, 64, hd.color, false, hd.ch)}<span style="flex:1"><span class="ct">${hd.name}</span><span class="tag">熟练 Lv ${hh.lvl}（${hh.xp}/${heroNeed(hh.lvl)}）</span><div class="cd">${hd.passive}<br>绝技「${hd.skill}」：${hd.skillDesc}</div></span></div>
+      <h2 style="margin:14px 0 6px;font-size:19px">属性　<span style="font-size:14px;color:#6b5a3a">可用属性点 <b style="color:#b3261e">${free}</b></span></h2>`;
     body += Object.entries(ATTRS).map(([k, A]) => { const cap = k === 'crit' && PA.crit >= CRIT_MAX;
       return `<div class="card" style="cursor:default;margin:4px 0;padding:8px"><span style="flex:1"><span class="ct" style="font-size:16px">${A.n}　<b style="color:#8f1d14">${PA[k]}${A.u}</b></span><span class="tag">已加 ${a[k]} 点</span>
         <div class="cd">${{ atk: '每点 +2 攻击。所有兵器和绝技的伤害都按攻击计算', hp: '每点 +5 生命上限', def: '每点 +2 防御。受到伤害 ×K/(K+防御)，K = 100 + 5×难度，难度越高防御越不顶用', crit: `每点 +0.5% 暴击率（上限 ${CRIT_MAX}%），暴击伤害 ×1.5` }[k]}</div></span>
         <span style="display:flex;gap:4px"><button class="btn" style="width:auto;margin:0;padding:6px 10px;font-size:14px" data-act="attr" data-id="${k}" data-n="1" ${free > 0 && !cap ? '' : 'disabled'}>+1</button><button class="btn" style="width:auto;margin:0;padding:6px 10px;font-size:14px" data-act="attr" data-id="${k}" data-n="5" ${free >= 5 && !cap ? '' : 'disabled'}>+5</button></span></div>`; }).join('');
     body += `<div class="small" style="text-align:left;color:#8f1d14">${skillPowText(campHero, PA.atk)}<br>${atkDesc(WEAPONS[hd.weapon].desc(1), PA.atk)}</div><div class="small">数值已含天赋、装备和名将录加成。每升一级熟练度得 3 个属性点，可以免费重置。</div><button class="btn alt" data-act="attrreset">重置属性点</button>`;
-  } else if (campTab === 'tech') {
-    const h = save.heroes[campHero], hd = HEROES[campHero];
-    body = `<div class="row" style="margin-bottom:8px">${Object.values(HEROES).filter(heroOpen).map(x => `<button class="btn ${campHero === x.id ? '' : 'alt'}" style="margin:0;padding:6px;font-size:15px" data-act="chero" data-id="${x.id}">${x.name}</button>`).join('')}</div>
-      <div class="sub" style="margin-bottom:6px">${hd.name} 熟练 Lv ${h.lvl}（${h.xp}/${heroNeed(h.lvl)}）　可用技能点 <b>${h.pts}</b></div>`;
+    const h = save.heroes[campHero];
+    body += `<h2 style="margin:16px 0 4px;font-size:19px">技能树　<span style="font-size:14px;color:#6b5a3a">可用技能点 <b style="color:#b3261e">${h.pts}</b></span></h2>`;
     for (const br of TECH[campHero]) {
       body += `<div class="ct" style="margin:10px 0 2px">${br.branch}</div>`;
       br.nodes.forEach((nd, i) => {
@@ -2725,7 +2740,7 @@ function showCamp() {
           ${r < nd.max ? `<button class="btn" style="width:auto;margin:0;padding:6px 10px;font-size:14px" data-act="tech" data-id="${nd.id}" ${can ? '' : 'disabled'}>点亮</button>` : ''}</div>`;
       });
     }
-    body += `<div class="small">每局结算的军功同时计入该武将熟练度，每升一级得 1 个技能点。</div><button class="btn alt" data-act="techreset">重置技能点</button>`;
+    body += `<div class="small">每局结算的军功同时计入该武将熟练度，每升一级得 1 个技能点和 3 个属性点。</div><button class="btn alt" data-act="techreset">重置技能点</button>`;
   } else {
     body = Object.keys(SLOTS).map(sl => {
       const it = save.inv.find(x => x.id === save.equip[sl]);

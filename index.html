@@ -66,7 +66,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.25';
+const GAME_VERSION = '0.26';
 let pendingUpdate = null;
 const SPEED = Math.max(0.1, Math.min(20, parseFloat(qs.get('speed')) || 1));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -367,11 +367,15 @@ function itemDesc(it) {
   const st = itemStats(it), t = ITEMS[it.t];
   return (t.set ? `〔${SETS[t.set].name}套〕` : '') + Object.keys(st).map(k => statText(k, st[k])).join('，') + (t.special ? `；${t.sdesc}` : '');
 }
-function rollItem(ids, boss) {
+// 品质保底：难度 20 以上至少良，30 以上至少精；Boss 随机两次取高的，至少良
+const qualFloor = lv => lv >= 30 ? 2 : lv >= 20 ? 1 : 0;
+function rollItem(ids, boss, lv) {
   const roll = () => { let x = Math.random() * 100; for (let i = 0; i < RARITY.length; i++) { x -= RARITY[i].w; if (x <= 0) return i; } return 0; };
-  let r = roll(); if (boss) r = Math.max(r, roll(), 1);
+  let r = Math.max(roll(), qualFloor(lv || 0)); if (boss) r = Math.min(RARITY.length - 1, Math.max(r, roll(), 1));
   return { t: pick(ids), r };
 }
+// 升品：3 件同名同品质合成高一档；保留穿着的那件
+function upgGroup(it) { const g = save.inv.filter(x => x.t === it.t && x.r === it.r); const eq = g.find(x => Object.values(save.equip).includes(x.id)); return { g, rep: eq || g[0] }; }
 function salvageValue(it) { return 10 * (it.r + 1) * (it.r + 1); }
 // 套装强化加成：该套装所穿部位中最低的强化等级达到 +5/+10/+15，套装效果 ×1.5/×2/×2.5
 function setTier(k) { let lo = 99; for (const sl in save.equip) { const it = save.inv.find(x => x.id === save.equip[sl]); if (it && ITEMS[it.t].set === k) lo = Math.min(lo, save.enh[sl] || 0); } return lo === 99 ? 0 : enhTier(lo); }
@@ -1177,7 +1181,7 @@ function kill(e) {
 }
 function dropLoot(e) {
   const dp = dropPool(e); if (!dp || !dp.ids.length || Math.random() >= dp.p) return;
-  const it = rollItem(dp.ids, e.type.boss); G.loot.push(it);
+  const it = rollItem(dp.ids, e.type.boss, G.stage.lv); G.loot.push(it);
   const R = RARITY[it.r];
   addText(e.x, e.y - e.r - 20, `掉落【${R.n}】${ITEMS[it.t].name}`, R.c); sfx('loot');
   G.fx.push({ k: 'ring', x: e.x, y: e.y, r: 0, R: 70, t: 0.6, T: 0.6, c: R.c });
@@ -2269,7 +2273,7 @@ function showCamp() {
     body += list.length ? list.map(it => {
       const on = save.equip[ITEMS[it.t].slot] === it.id, R = RARITY[it.r];
       return `<div class="card" style="cursor:default;margin:4px 0;padding:8px"><span class="icon" style="width:38px;height:38px;font-size:18px;border-color:${R.c};color:${R.c}">${ITEMS[it.t].ch}</span><span style="flex:1"><span class="ct" style="font-size:15px;color:${R.c}">【${R.n}】${ITEMS[it.t].name}</span><span class="tag">${SLOTS[ITEMS[it.t].slot]}</span><div class="cd">${itemDesc(it)}</div></span>
-        <span style="display:flex;flex-direction:column;gap:4px">${on ? `<button class="btn alt" style="width:auto;margin:0;padding:5px 8px;font-size:13px" data-act="unequip" data-id="${it.id}">卸下</button>` : `<button class="btn" style="width:auto;margin:0;padding:5px 8px;font-size:13px" data-act="equip" data-id="${it.id}">穿戴</button><button class="btn alt" style="width:auto;margin:0;padding:5px 8px;font-size:13px" data-act="salvage" data-id="${it.id}">分解 +${salvageValue(it)}</button>`}</span></div>`;
+        <span style="display:flex;flex-direction:column;gap:4px">${(() => { const u = upgGroup(it); return it.r < RARITY.length - 1 && u.rep === it && u.g.length >= 3 ? `<button class="btn" style="width:auto;margin:0;padding:5px 8px;font-size:13px;background:${RARITY[it.r + 1].c}" data-act="upq" data-id="${it.id}">升${RARITY[it.r + 1].n}（3合1）</button>` : ''; })()}${on ? `<button class="btn alt" style="width:auto;margin:0;padding:5px 8px;font-size:13px" data-act="unequip" data-id="${it.id}">卸下</button>` : `<button class="btn" style="width:auto;margin:0;padding:5px 8px;font-size:13px" data-act="equip" data-id="${it.id}">穿戴</button><button class="btn alt" style="width:auto;margin:0;padding:5px 8px;font-size:13px" data-act="salvage" data-id="${it.id}">分解 +${salvageValue(it)}</button>`}</span></div>`;
     }).join('') : '<div class="small">还没有装备。主线战役的精英和 Boss 掉本场的套装件（兵刃、头盔、甲胄、战靴），副线每章的章末 Boss 掉一件宝物。</div>';
   }
   ov.innerHTML = `<div class="panel"><h2>营帐</h2><div class="sub">军功：<b>${save.merit}</b></div><div class="row" style="margin-bottom:10px">${tabs}</div>${enhMsg && campTab === 'equip' ? `<div class="sub" style="color:${enhMsg.includes('失败') ? '#b3261e' : '#2f7d4a'}">${enhMsg}</div>` : ''}${body}
@@ -2300,6 +2304,7 @@ ov.addEventListener('click', e => {
   else if (act === 'techreset') { const h = save.heroes[campHero]; for (const k in h.tech) h.pts += h.tech[k]; h.tech = {}; store(); showCamp(); }
   else if (act === 'equip') { const it = save.inv.find(x => x.id === +b.dataset.id); if (it) { save.equip[ITEMS[it.t].slot] = it.id; store(); } showCamp(); }
   else if (act === 'unequip') { const it = save.inv.find(x => x.id === +b.dataset.id); if (it) { save.equip[ITEMS[it.t].slot] = null; store(); } showCamp(); }
+  else if (act === 'upq') { const it = save.inv.find(x => x.id === +b.dataset.id); if (it) { const u = upgGroup(it); if (u.g.length >= 3 && it.r < RARITY.length - 1) { const rm = u.g.filter(x => x !== u.rep && !Object.values(save.equip).includes(x.id)).slice(0, 2); if (rm.length === 2) { save.inv = save.inv.filter(x => !rm.includes(x)); u.rep.r++; sfx('level'); enhMsg = `升品成功：【${RARITY[u.rep.r].n}】${ITEMS[u.rep.t].name}`; store(); } } } showCamp(); }
   else if (act === 'enh') { const sl = b.dataset.id, lv = save.enh[sl] || 0, c = enhCost(lv);
     if (lv < ENH_MAX && save.merit >= c) { save.merit -= c;
       if (Math.random() < ENH_RATE[lv + 1]) { save.enh[sl] = lv + 1; sfx('level'); enhMsg = `${SLOTS[sl]}强化成功：+${lv + 1}`; }

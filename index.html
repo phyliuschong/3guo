@@ -67,7 +67,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.34';
+const GAME_VERSION = '0.35';
 let pendingUpdate = null;
 const SPEED = Math.max(0.1, Math.min(20, parseFloat(qs.get('speed')) || 1));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1275,10 +1275,34 @@ const ATTRS = { atk: { n: '攻击', per: 2, u: '' }, hp: { n: '生命', per: 5, 
 const ATTR_PER_LV = 3, CRIT_MAX = 40;
 function heroAttr(id) { const h = save.heroes[id]; if (!h.attr) h.attr = { atk: 0, hp: 0, def: 0, crit: 0 }; return h.attr; }
 function attrFree(id) { const a = heroAttr(id); return save.heroes[id].lvl * ATTR_PER_LV - (a.atk + a.hp + a.def + a.crit); }
+// ---------- 名将录 ----------
+const CODEX_STAR = [3, 10], CODEX_DMG = [0, 0.1, 0.2], CODEX_CH = { atk: 2, hp: 5 };
+function codexStar(id) { const n = (save.codex || {})[id] || 0; return n >= CODEX_STAR[1] ? 2 : n >= CODEX_STAR[0] ? 1 : 0; }
+let _codexGroups = null;
+function codexGroups() {
+  if (_codexGroups) return _codexGroups;
+  const map = new Map();
+  const ids = st => { const out = []; const walk = o => { if (!o || typeof o !== 'object') return; if (Array.isArray(o)) { o.forEach(walk); return; }
+      for (const k in o) { if (k === 'id' && typeof o[k] === 'string' && ETYPES[o[k]] && (ETYPES[o[k]].elite || ETYPES[o[k]].boss)) out.push(o[k]); else if (typeof o[k] === 'object') walk(o[k]); } };
+    walk(st); return out; };
+  for (const st of Object.values(STAGES)) {
+    let key, name;
+    if (st.line === 'main') { key = 'main'; name = '主线战役'; }
+    else if (FACTIONS[st.line]) { const c = Math.ceil(st.no / 10); key = st.line + c; name = `${FACTIONS[st.line].name}线 第${'一二三四五六七八九十'[c - 1]}章 ${FACTIONS[st.line].ch[c - 1][0]}`; }
+    else continue;
+    if (!map.has(key)) map.set(key, { key, name, ids: [], src: {} });
+    const g = map.get(key);
+    for (const id of ids(st)) if (!g.ids.includes(id)) { g.ids.push(id); g.src[id] = st.name; }
+  }
+  return (_codexGroups = [...map.values()].filter(g => g.ids.length));
+}
+function codexDone(g) { return g.ids.every(id => (save.codex || {})[id] > 0); }
+function codexChapters() { return codexGroups().filter(codexDone).length; }
 function playerAttrs(id, mods) {
   const hd = HEROES[id], a = heroAttr(id), t = talentEff(); mods = mods || buildMods();
-  return { atk: Math.round(100 * (1 + t.bing * 0.06 + mods.dmg)) + ATTRS.atk.per * a.atk,
-    hp: Math.round(hd.hp * (1 + t.jiang * 0.1 + mods.hp)) + ATTRS.hp.per * a.hp,
+  const cc = codexChapters();
+  return { atk: Math.round(100 * (1 + t.bing * 0.06 + mods.dmg)) + ATTRS.atk.per * a.atk + CODEX_CH.atk * cc,
+    hp: Math.round(hd.hp * (1 + t.jiang * 0.1 + mods.hp)) + ATTRS.hp.per * a.hp + CODEX_CH.hp * cc,
     def: Math.max(0, Math.round((hd.hp - 80) / 4)) + ATTRS.def.per * a.def,
     crit: Math.min(CRIT_MAX, 5 + ATTRS.crit.per * a.crit) };
 }
@@ -1315,6 +1339,7 @@ function newRun(heroId, stageId) {
   if (tech.x_xian) G.strats.push(pick(Object.keys(STRATS)));
   if (tech.z_wolong) G.strats.push(pick(Object.keys(STRATS)));
   const L = stage.lv || 10; G.hpF = hpF(L); G.dmgF = dmgF(L); G.dens = densF(L); G.eF = eliteF(L);
+  G.codexS = {}; for (const k in save.codex) G.codexS[k] = codexStar(k);
   G.L = L; G.atk = PA.atk; G.def = PA.def; G.crit = PA.crit; G.eDef = eDef(L); G.eDefMul = defMul(G.eDef);
   if (stage.escort) { const ch = Math.round(700 * 1.25 * hpF(L)); G.cart = { x: 0, y: 60, hp: ch, maxHp: ch, r: 24 }; }
   S = computeStats();
@@ -1388,6 +1413,7 @@ function hit(e, dmg, o) {
   if (G.mods.special.qixing && Math.random() < 0.06 * G.mods.special.qixing) { d *= 2; addText(e.x + 14, e.y - e.r - 14, '暴击', '#d4a017'); }
   if (T('y_bi') && G.hero.id === 'zhaoyun' && (e.type.elite || e.type.boss)) d *= 1.2;
   if (o.fire && G.windT > 0) d *= 2;
+  { const cs = G.codexS ? G.codexS[e.typeId] : 0; if (cs) d *= 1 + CODEX_DMG[cs]; }
   if (e.type.armorMul && !o.fire) d *= e.type.armorMul;
   const crit = Math.random() * 100 < (G.crit || 0); if (crit) d *= 1.5;
   d *= G.eDefMul || 1;
@@ -1426,7 +1452,7 @@ function kill(e) {
     offerRecruit(e.typeId);
   }
   if (ty.boss) {
-    G.bossKilled = true; G.boss = null; dropLoot(e); G.hitstop = 0.25; G.shake = 0.4; sfx('skill');
+    G.bossKilled = true; G.boss = null; save.codex[e.typeId] = (save.codex[e.typeId] || 0) + 1; dropLoot(e); G.hitstop = 0.25; G.shake = 0.4; sfx('skill');
     if (e.typeId === 'lvbu' && !save.unlocked.lvbu) { save.unlocked.lvbu = true; G.unlockedNow = 'lvbu'; store(); }
     for (const o of G.enemies) if (o.typeId === 'clone') o.dead = true;
     setTimeout(() => { if (G && G.state === 'play') endRun(true, 'boss'); }, 900);
@@ -2595,13 +2621,20 @@ function showSelect() {
 let campTab = 'talent', campHero = 'guan', enhMsg = '';
 function techRank(h, id) { return save.heroes[h].tech[id] || 0; }
 function showCamp() {
-  const tabs = [['talent', '天赋'], ['attr', '属性'], ['tech', '武将'], ['equip', '装备']].map(([k, n]) => `<button class="btn ${campTab === k ? '' : 'alt'}" style="margin:0;padding:8px;font-size:16px" data-act="ctab" data-id="${k}">${n}</button>`).join('');
+  const tabs = [['talent', '天赋'], ['attr', '属性'], ['tech', '武将'], ['equip', '装备'], ['codex', '名将']].map(([k, n]) => `<button class="btn ${campTab === k ? '' : 'alt'}" style="margin:0;padding:8px;font-size:16px" data-act="ctab" data-id="${k}">${n}</button>`).join('');
   let body = '';
   if (campTab === 'talent') {
     body = TALENTS.map(t => { const l = save.talents[t.id], c = TCOST[l]; return `<div class="card" style="cursor:default"><span class="icon">${t.name}</span><span style="flex:1"><span class="ct">${t.name}</span><span class="tag">${l}/${TMAX}</span><div class="cd">${l ? t.desc(l) : '未修习'}${l < TMAX ? `<br>下一级：${t.desc(l + 1)}` : ''}</div></span>
     ${l < TMAX ? `<button class="btn" style="width:auto;margin:0;padding:8px 10px;font-size:15px" data-act="talent" data-id="${t.id}" ${save.merit < c ? 'disabled' : ''}>${c} 功</button>` : ''}</div>`; }).join('');
-    const codex = Object.keys(save.codex).map(k => `${ETYPES[k].name}×${save.codex[k]}`).join('、') || '尚无';
-    body += `<div class="small">天赋对所有武将生效。名将录：${codex}</div>`;
+    body += `<div class="small">天赋对所有武将生效。</div>`;
+  } else if (campTab === 'codex') {
+    const gs = codexGroups(), done = codexChapters();
+    body = `<div class="small" style="text-align:left;margin:0 0 8px">击败敌将会记入名将录。<b>同一名敌将</b>击败 ${CODEX_STAR[0]} 次得一星，之后对他伤害 +10%；击败 ${CODEX_STAR[1]} 次得二星，伤害 +20%。<b>一章的敌将全部收录</b>，全武将攻击 +${CODEX_CH.atk}、生命 +${CODEX_CH.hp}。<br>已集齐 <b>${done}</b>/${gs.length} 章，目前加成：攻击 +${CODEX_CH.atk * done}、生命 +${CODEX_CH.hp * done}。</div>`;
+    body += gs.map(g => { const got = g.ids.filter(id => save.codex[id] > 0).length, ok = got === g.ids.length;
+      return `<div class="ct" style="margin:10px 0 4px">${g.name}　<span class="tag" style="color:${ok ? '#2f7d4a' : '#8f1d14'}">${got}/${g.ids.length}${ok ? '　已集齐' : ''}</span></div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px">` +
+        g.ids.map(id => { const n = save.codex[id] || 0, T0 = ETYPES[id], sN = codexStar(id), nx = sN < 2 ? CODEX_STAR[sN] : 0;
+          return n ? `<div class="card" style="cursor:default;margin:0;padding:6px;gap:8px"><span class="icon" style="width:34px;height:34px;font-size:17px;background:${T0.color};color:#fff">${T0.ch}</span><span style="flex:1;min-width:0"><span class="ct" style="font-size:15px">${T0.name}${T0.boss ? '<span style="font-size:11px;color:#4a2a6a"> 主将</span>' : ''}</span><div class="cd" style="font-size:12px"><span style="color:#d4a017">${'★'.repeat(sN)}${'☆'.repeat(2 - sN)}</span> 击败 ${n}${nx ? `/${nx}` : ''}${sN ? `　伤害 +${CODEX_DMG[sN] * 100}%` : ''}</div></span></div>`
+            : `<div class="card" style="cursor:default;margin:0;padding:6px;gap:8px;opacity:.5"><span class="icon" style="width:34px;height:34px;font-size:17px">？</span><span style="flex:1;min-width:0"><span class="ct" style="font-size:15px">未收录</span><div class="cd" style="font-size:12px">出没：${g.src[id]}</div></span></div>`; }).join('') + '</div>'; }).join('');
   } else if (campTab === 'attr') {
     const a = heroAttr(campHero), free = attrFree(campHero), PA = playerAttrs(campHero), hd = HEROES[campHero];
     body = `<div class="row" style="margin-bottom:8px">${Object.values(HEROES).filter(heroOpen).map(x => `<button class="btn ${campHero === x.id ? '' : 'alt'}" style="margin:0;padding:6px;font-size:15px" data-act="chero" data-id="${x.id}">${x.name}</button>`).join('')}</div>
@@ -2610,7 +2643,7 @@ function showCamp() {
       return `<div class="card" style="cursor:default;margin:4px 0;padding:8px"><span style="flex:1"><span class="ct" style="font-size:16px">${A.n}　<b style="color:#8f1d14">${PA[k]}${A.u}</b></span><span class="tag">已加 ${a[k]} 点</span>
         <div class="cd">${{ atk: '每点 +2 攻击。所有兵器和绝技的伤害都按攻击计算', hp: '每点 +5 生命上限', def: '每点 +2 防御。受到伤害 ×K/(K+防御)，K = 100 + 5×难度，难度越高防御越不顶用', crit: `每点 +0.5% 暴击率（上限 ${CRIT_MAX}%），暴击伤害 ×1.5` }[k]}</div></span>
         <span style="display:flex;gap:4px"><button class="btn" style="width:auto;margin:0;padding:6px 10px;font-size:14px" data-act="attr" data-id="${k}" data-n="1" ${free > 0 && !cap ? '' : 'disabled'}>+1</button><button class="btn" style="width:auto;margin:0;padding:6px 10px;font-size:14px" data-act="attr" data-id="${k}" data-n="5" ${free >= 5 && !cap ? '' : 'disabled'}>+5</button></span></div>`; }).join('');
-    body += `<div class="small" style="text-align:left;color:#8f1d14">${skillPowText(campHero, PA.atk)}<br>${atkDesc(WEAPONS[hd.weapon].desc(1), PA.atk)}</div><div class="small">数值已含天赋和装备加成。每升一级熟练度得 3 个属性点，可以免费重置。</div><button class="btn alt" data-act="attrreset">重置属性点</button>`;
+    body += `<div class="small" style="text-align:left;color:#8f1d14">${skillPowText(campHero, PA.atk)}<br>${atkDesc(WEAPONS[hd.weapon].desc(1), PA.atk)}</div><div class="small">数值已含天赋、装备和名将录加成。每升一级熟练度得 3 个属性点，可以免费重置。</div><button class="btn alt" data-act="attrreset">重置属性点</button>`;
   } else if (campTab === 'tech') {
     const h = save.heroes[campHero], hd = HEROES[campHero];
     body = `<div class="row" style="margin-bottom:8px">${Object.values(HEROES).filter(heroOpen).map(x => `<button class="btn ${campHero === x.id ? '' : 'alt'}" style="margin:0;padding:6px;font-size:15px" data-act="chero" data-id="${x.id}">${x.name}</button>`).join('')}</div>

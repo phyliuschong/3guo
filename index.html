@@ -67,7 +67,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.37';
+const GAME_VERSION = '0.38';
 let pendingUpdate = null;
 const SPEED = Math.max(0.1, Math.min(20, parseFloat(qs.get('speed')) || 1));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -2703,12 +2703,27 @@ function showSelect() {
 let campTab = 'talent', campHero = 'guan', enhMsg = '';
 function techRank(h, id) { return save.heroes[h].tech[id] || 0; }
 function showCamp() {
-  const tabs = [['talent', '天赋'], ['tech', '武将'], ['equip', '装备'], ['codex', '名将']].map(([k, n]) => `<button class="btn ${campTab === k ? '' : 'alt'}" style="margin:0;padding:8px;font-size:16px" data-act="ctab" data-id="${k}">${n}</button>`).join('');
+  const tabs = [['talent', '天赋'], ['tech', '武将'], ['equip', '装备'], ['codex', '名将'], ['moves', '招式']].map(([k, n]) => `<button class="btn ${campTab === k ? '' : 'alt'}" style="margin:0;padding:8px;font-size:16px" data-act="ctab" data-id="${k}">${n}</button>`).join('');
   let body = '';
   if (campTab === 'talent') {
     body = TALENTS.map(t => { const l = save.talents[t.id], c = TCOST[l]; return `<div class="card" style="cursor:default"><span class="icon">${t.name}</span><span style="flex:1"><span class="ct">${t.name}</span><span class="tag">${l}/${TMAX}</span><div class="cd">${l ? t.desc(l) : '未修习'}${l < TMAX ? `<br>下一级：${t.desc(l + 1)}` : ''}</div></span>
     ${l < TMAX ? `<button class="btn" style="width:auto;margin:0;padding:8px 10px;font-size:15px" data-act="talent" data-id="${t.id}" ${save.merit < c ? 'disabled' : ''}>${c} 功</button>` : ''}</div>`; }).join('');
     body += `<div class="small">天赋对所有武将生效。</div>`;
+  } else if (campTab === 'moves') {
+    const atk = playerAttrs(campHero).atk, hd0 = HEROES[campHero];
+    const evoBox = (e, how) => e ? `<div style="margin-top:4px;padding:5px 8px;border-left:3px solid #b3261e;background:#fde7d6;border-radius:4px;font-size:14px;line-height:1.45"><b style="color:#b3261e">进化「${e.name}」</b>　<span style="font-size:12px;color:#6b5a3a">${how}</span><br>${e.desc}</div>` : '';
+    const wcard = (id, extra) => { const d = WEAPONS[id];
+      return `<div class="card" style="cursor:default;margin:6px 0;align-items:flex-start"><span class="icon" style="width:38px;height:38px;font-size:18px">${d.ch}</span><span style="flex:1"><span class="ct" style="font-size:16px">${d.name}</span>${extra || ''}
+        <div class="cd">Lv1：${atkDesc(d.desc(1), atk)}<br>Lv${MAXLV}：${atkDesc(d.desc(MAXLV), atk)}</div>${evoBox(EVO[id], `兵器满 ${MAXLV} 级 + 1 将星`)}</span></div>`; };
+    body = `<div class="row" style="margin-bottom:6px;flex-wrap:wrap">${Object.values(HEROES).filter(heroOpen).map(x => `<button class="btn ${campHero === x.id ? '' : 'alt'}" style="margin:0;padding:5px 8px;font-size:14px;width:auto" data-act="chero" data-id="${x.id}">${x.name}</button>`).join('')}</div>
+      <div class="small" style="text-align:left;margin:0 0 6px">伤害数字按 ${hd0.name} 现在的攻击 ${atk} 计算。局内升级时三选一获得招式；每局最多 ${MAXSLOT} 件兵器、${MAXSLOT} 个兵法。</div>`;
+    body += `<h2 style="margin:12px 0 4px;font-size:19px">${hd0.name}专属</h2>`;
+    body += wcard(hd0.weapon, '<span class="tag">开局自带</span>');
+    body += `<div class="card" style="cursor:default;margin:6px 0;align-items:flex-start"><span class="icon" style="width:38px;height:38px;font-size:15px;background:${hd0.color};color:#fff">绝</span><span style="flex:1"><span class="ct" style="font-size:16px">绝技「${hd0.skill}」</span><span class="tag">士气满时释放</span><div class="cd">${hd0.skillDesc}<br><span style="color:#8f1d14">${skillPowText(campHero, atk)}</span></div></span></div>`;
+    body += `<h2 style="margin:14px 0 4px;font-size:19px">通用兵器</h2>` + Object.keys(WEAPONS).filter(id => !WEAPONS[id].hero).map(id => wcard(id)).join('');
+    body += `<h2 style="margin:14px 0 4px;font-size:19px">兵法</h2>` + Object.entries(PASSIVES).map(([id, d]) => { const mx = d.max || MAXLV;
+      return `<div class="card" style="cursor:default;margin:6px 0;align-items:flex-start"><span class="icon" style="width:38px;height:38px;font-size:18px;color:#2b5d8a;border-color:#2b5d8a">${d.ch}</span><span style="flex:1"><span class="ct" style="font-size:16px">${d.name}</span><span class="tag">最高 ${mx} 级</span><div class="cd">每级：${d.desc}</div>${evoBox(PEVO[id], `满 ${mx} 级 + 1 将星`)}</span></div>`; }).join('');
+    body += `<h2 style="margin:14px 0 4px;font-size:19px">谋略</h2><div class="small" style="text-align:left">升级时偶尔出现，每局最多两条，诸葛亮更容易抽到。</div>` + Object.values(STRATS).map(d => `<div class="card" style="cursor:default;margin:6px 0"><span class="icon" style="width:38px;height:38px;font-size:18px;color:#7a3fa0;border-color:#7a3fa0">${d.ch}</span><span style="flex:1"><span class="ct" style="font-size:16px">${d.name}</span><div class="cd">${d.desc}</div></span></div>`).join('');
   } else if (campTab === 'codex') {
     const gs = codexGroups(), done = codexChapters();
     body = `<div class="small" style="text-align:left;margin:0 0 8px">击败敌将会记入名将录。<b>同一名敌将</b>击败 ${CODEX_STAR[0]} 次得一星，之后对他伤害 +10%；击败 ${CODEX_STAR[1]} 次得二星，伤害 +20%。<b>一章的敌将全部收录</b>，全武将攻击 +${CODEX_CH.atk}、生命 +${CODEX_CH.hp}。<br>已集齐 <b>${done}</b>/${gs.length} 章，目前加成：攻击 +${CODEX_CH.atk * done}、生命 +${CODEX_CH.hp * done}。</div>`;

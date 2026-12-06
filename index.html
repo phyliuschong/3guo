@@ -66,7 +66,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.29';
+const GAME_VERSION = '0.30';
 let pendingUpdate = null;
 const SPEED = Math.max(0.1, Math.min(20, parseFloat(qs.get('speed')) || 1));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1226,12 +1226,12 @@ pauseBtn.addEventListener('click', () => togglePause());
 
 // ====================== 难度等级 ======================
 // 每关有一个难度等级 lv：蜀线第 n 关 = n；主线见 STAGES。所有数值都由它推出来。
-const hpF = L => 0.62 + 0.038 * L;          // 小兵血量：lv1 0.66，lv10 1.0，lv35 1.95
+const hpF = L => 0.55 + 0.055 * L;          // 小兵血量：lv1 0.6，lv10 1.1，lv40 2.75
 const dmgF = L => 0.7 + 0.03 * L;           // 敌方攻击：lv1 0.73，lv10 1.0，lv40 1.9
 const eDef = L => Math.round(Math.max(0, L - 5) * 1.5); // 敌方防御：lv10 8，lv40 53
 const defMul = d => 100 / (100 + Math.max(0, d));
 // ---------- 基础属性（每熟练级 3 点） ----------
-const ATTRS = { atk: { n: '攻击', per: 2, u: '' }, hp: { n: '生命', per: 6, u: '' }, def: { n: '防御', per: 3, u: '' }, crit: { n: '暴击', per: 0.5, u: '%' } };
+const ATTRS = { atk: { n: '攻击', per: 2, u: '' }, hp: { n: '生命', per: 10, u: '' }, def: { n: '防御', per: 3, u: '' }, crit: { n: '暴击', per: 0.5, u: '%' } };
 const ATTR_PER_LV = 3, CRIT_MAX = 40;
 function heroAttr(id) { const h = save.heroes[id]; if (!h.attr) h.attr = { atk: 0, hp: 0, def: 0, crit: 0 }; return h.attr; }
 function attrFree(id) { const a = heroAttr(id); return save.heroes[id].lvl * ATTR_PER_LV - (a.atk + a.hp + a.def + a.crit); }
@@ -1242,7 +1242,9 @@ function playerAttrs(id, mods) {
     def: Math.max(0, Math.round((hd.hp - 80) / 4)) + ATTRS.def.per * a.def,
     crit: Math.min(CRIT_MAX, 5 + ATTRS.crit.per * a.crit) };
 }
-function enemyAttrs(L) { return { atk: Math.round(100 * dmgF(L)), hp: Math.round(100 * hpF(L)), def: eDef(L) }; }
+// 敌兵伤害：近战每关 +1（精英 +1.5、Boss +2），远程每关 +0.7，范围技能每关 +1
+const eMelee = (L, ty) => L * (ty && ty.boss ? 2 : ty && ty.elite ? 1.5 : 1), eRanged = L => 0.7 * L;
+function enemyAttrs(L) { return { melee: L, ranged: Math.round(eRanged(L) * 10) / 10, hp: Math.round(100 * hpF(L)), def: eDef(L) }; }
 const densF = L => 0.85 + 0.015 * L;        // 敌兵数量：lv1 0.87，lv10 1.0，lv35 1.38
 const eliteF = L => hpF(L) / hpF(10);       // 精英和 Boss 血量（基础数值按 lv10 设计）
 
@@ -1268,7 +1270,7 @@ function newRun(heroId, stageId) {
   if (tech.x_xian) G.strats.push(pick(Object.keys(STRATS)));
   if (tech.z_wolong) G.strats.push(pick(Object.keys(STRATS)));
   const L = stage.lv || 10; G.hpF = hpF(L); G.dmgF = dmgF(L); G.dens = densF(L); G.eF = eliteF(L);
-  G.atk = PA.atk; G.def = PA.def; G.crit = PA.crit; G.eDef = eDef(L); G.eDefMul = defMul(G.eDef);
+  G.L = L; G.atk = PA.atk; G.def = PA.def; G.crit = PA.crit; G.eDef = eDef(L); G.eDefMul = defMul(G.eDef);
   if (stage.escort) { const ch = Math.round(700 * 1.25 * hpF(L)); G.cart = { x: 0, y: 60, hp: ch, maxHp: ch, r: 24 }; }
   S = computeStats();
   pauseBtn.style.display = 'flex'; skillBtn.style.display = 'flex';
@@ -1367,7 +1369,7 @@ function kill(e) {
   if (!ty.elite && !ty.boss && Math.random() < 0.006) G.gems.push({ x: e.x + 10, y: e.y, kind: 'food', food: pick(Object.keys(FOODS)), mag: false });
   if (ty.bomb) {
     G.fx.push({ k: 'ring', x: e.x, y: e.y, r: 0, R: 55, t: 0.3, T: 0.3, c: '#d0281c' }); sfx('explode');
-    const p = G.p; if ((p.x - e.x) ** 2 + (p.y - e.y) ** 2 < (55 + p.r) ** 2) hurtPlayer(10);
+    const p = G.p; if ((p.x - e.x) ** 2 + (p.y - e.y) ** 2 < (55 + p.r) ** 2) hurtPlayer(10 + (G.L || 10));
   }
   if (ty.elite) {
     G.elitesKilled++; G.hitstop = 0.12; G.shake = 0.25; sfx('drum');
@@ -1395,7 +1397,6 @@ function dropLoot(e) {
 function hurtPlayer(d) {
   const p = G.p;
   if (p.iframes > 0 || G.dash || G.qjT > 0) return;
-  d = d * (G.dmgF || 1);
   if (G.hero.id === 'sunjian' && T('s_ji')) d *= 0.9;
   if (G.xzT > 0) d *= T('o_tie') ? 0.25 : 0.4;
   if (G.hero.id === 'xiahoudun') G.glT = T('h_chang') ? 5 : 3;
@@ -1757,7 +1758,7 @@ function updateEnemies(dt) {
     if (ty.boss) bossAI(e, dt, d, dx, dy);
     e.x += mvx * sp * dt; e.y += mvy * sp * dt;
     // 接触伤害
-    if (Math.hypot(p.x - e.x, p.y - e.y) < e.r + p.r) hurtPlayer(ty.dmg);
+    if (Math.hypot(p.x - e.x, p.y - e.y) < e.r + p.r) hurtPlayer(ty.dmg + eMelee(G.L || 10, ty));
   }
   // 分离（轻量）
   for (const a of grid.values()) {
@@ -1869,7 +1870,7 @@ function updateShots(dt) {
   G.shots = G.shots.filter(s => s.life > 0);
   for (const s of G.eshots) {
     s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt;
-    if ((s.x - p.x) ** 2 + (s.y - p.y) ** 2 < (s.r + p.r) ** 2) { hurtPlayer(s.dmg); s.life = 0; }
+    if ((s.x - p.x) ** 2 + (s.y - p.y) ** 2 < (s.r + p.r) ** 2) { hurtPlayer(s.dmg + eRanged(G.L || 10)); s.life = 0; }
   }
   G.eshots = G.eshots.filter(s => s.life > 0);
   for (const z of G.zones) {
@@ -1888,7 +1889,7 @@ function updateShots(dt) {
       k.done = true;
       G.fx.push({ k: 'bolt', x: k.x, y: k.y, r: k.r, t: 0.25, T: 0.25, c: k.player ? '#d0281c' : k.c });
       if (k.enemies) query(k.x, k.y, k.r, e => hit(e, k.dmg, { stun: 0.3 }));
-      if (k.player && (p.x - k.x) ** 2 + (p.y - k.y) ** 2 < (k.r + p.r) ** 2) hurtPlayer(k.dmg);
+      if (k.player && (p.x - k.x) ** 2 + (p.y - k.y) ** 2 < (k.r + p.r) ** 2) hurtPlayer(k.dmg + (G.L || 10));
       if (k.player) sfx('thunder');
     }
   }
@@ -2528,7 +2529,7 @@ function showSelect() {
     <h2 style="margin-top:14px">选择关卡</h2><div class="row" style="margin-bottom:8px">${ltabs}</div><div id="stageList" style="max-height:46vh;overflow-y:auto">${lbody}</div>
     ${selMsg ? `<div class="small" style="color:#b3261e;font-size:14px">${selMsg}</div>` : ''}
     ${(() => { const P = playerAttrs(selHero), L = STAGES[selStage].lv || 10, E = enemyAttrs(L);
-      return `<div class="small" style="margin:8px 0 0;font-size:14px;color:#2a2118;text-align:left"><b style="color:#2b5d8a">我方 ${HEROES[selHero].name}</b>　攻击 ${P.atk}　生命 ${P.hp}　防御 ${P.def}　暴击 ${P.crit}%<br><b style="color:#8f1d14">敌军 难度 ${L}</b>　攻击 ${E.atk}　生命 ${E.hp}　防御 ${E.def}<br><span style="font-size:12px;color:#7a6a50">敌军攻击、生命以难度 10 为 100 计。你打敌人的伤害 ×${(defMul(E.def)).toFixed(2)}，敌人打你的伤害 ×${(E.atk / 100 * defMul(P.def)).toFixed(2)}</span></div>`; })()}
+      return `<div class="small" style="margin:8px 0 0;font-size:14px;color:#2a2118;text-align:left"><b style="color:#2b5d8a">我方 ${HEROES[selHero].name}</b>　攻击 ${P.atk}　生命 ${P.hp}　防御 ${P.def}　暴击 ${P.crit}%<br><b style="color:#8f1d14">敌军 难度 ${L}</b>　近战伤害 +${E.melee}　远程 +${E.ranged}　生命 ${E.hp}　防御 ${E.def}<br><span style="font-size:12px;color:#7a6a50">伤害加在兵种原有伤害上（例：黄巾力士 8+${E.melee}）；生命以基础血量 = 100 计。你打敌人 ×${(defMul(E.def)).toFixed(2)}，你的防御让受到的伤害 ×${defMul(P.def).toFixed(2)}</span></div>`; })()}
     <div class="sub" id="stam" style="margin:10px 0 0;font-weight:700;color:#8f1d14">${staminaText()}</div>
     <button class="btn" data-act="start">出征「${STAGES[selStage].name}」（消耗 ${STAGES[selStage].cost || ST_COST} 体力）</button><button class="btn alt" data-act="title">返回</button></div>`;
   selMsg = '';
@@ -2550,7 +2551,7 @@ function showCamp() {
       <div class="sub" style="margin-bottom:6px">${hd.name} 熟练 Lv ${save.heroes[campHero].lvl}　可用属性点 <b>${free}</b></div>`;
     body += Object.entries(ATTRS).map(([k, A]) => { const cap = k === 'crit' && PA.crit >= CRIT_MAX;
       return `<div class="card" style="cursor:default;margin:4px 0;padding:8px"><span style="flex:1"><span class="ct" style="font-size:16px">${A.n}　<b style="color:#8f1d14">${PA[k]}${A.u}</b></span><span class="tag">已加 ${a[k]} 点</span>
-        <div class="cd">${{ atk: '每点 +2 攻击（攻击 100 = 原始伤害）', hp: '每点 +6 生命上限', def: '每点 +3 防御，受到伤害 ×100/(100+防御)', crit: `每点 +0.5% 暴击率（上限 ${CRIT_MAX}%），暴击伤害 ×1.5` }[k]}</div></span>
+        <div class="cd">${{ atk: '每点 +2 攻击（攻击 100 = 原始伤害）', hp: '每点 +10 生命上限', def: '每点 +3 防御，受到伤害 ×100/(100+防御)', crit: `每点 +0.5% 暴击率（上限 ${CRIT_MAX}%），暴击伤害 ×1.5` }[k]}</div></span>
         <span style="display:flex;gap:4px"><button class="btn" style="width:auto;margin:0;padding:6px 10px;font-size:14px" data-act="attr" data-id="${k}" data-n="1" ${free > 0 && !cap ? '' : 'disabled'}>+1</button><button class="btn" style="width:auto;margin:0;padding:6px 10px;font-size:14px" data-act="attr" data-id="${k}" data-n="5" ${free >= 5 && !cap ? '' : 'disabled'}>+5</button></span></div>`; }).join('');
     body += `<div class="small">数值已含天赋和装备加成。每升一级熟练度得 3 个属性点，可以免费重置。</div><button class="btn alt" data-act="attrreset">重置属性点</button>`;
   } else if (campTab === 'tech') {

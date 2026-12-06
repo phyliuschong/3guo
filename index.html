@@ -67,7 +67,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.32';
+const GAME_VERSION = '0.33';
 let pendingUpdate = null;
 const SPEED = Math.max(0.1, Math.min(20, parseFloat(qs.get('speed')) || 1));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -398,6 +398,15 @@ function itemDesc(it) {
 }
 // 品质保底：难度 20 以上至少良，30 以上至少精；Boss 随机两次取高的，至少良
 const qualFloor = lv => lv >= 30 ? 2 : lv >= 20 ? 1 : 0;
+function dropText(st) {
+  const lv = st.lv || 10, q = r => `<span style="color:${RARITY[r].c}">${RARITY[r].n}</span>`;
+  if (st.line === 'main' && st.set && SETS[st.set]) {
+    const pr = []; if (st.elites && st.elites.length || st.target) pr.push('精英 35%'); if (st.boss) pr.push('Boss 75%');
+    return `<div class="cd" style="color:#2b5d8a">掉落：${SETS[st.set].name}套件（兵刃/头盔/甲胄/战靴）${pr.length ? '　' + pr.join('，') : ''}${qualFloor(lv) ? `　品质至少${q(qualFloor(lv))}` : st.boss ? `　Boss 掉的至少${q(1)}` : ''}</div>`;
+  }
+  if (st.relic && ITEMS[st.relic]) return `<div class="cd" style="color:#2b5d8a">掉落：宝物【${ITEMS[st.relic].name}】　Boss 60%　品质至少${q(Math.max(1, qualFloor(lv)))}<br><span style="font-size:12px">${ITEMS[st.relic].sdesc || ''}</span></div>`;
+  return '';
+}
 function rollItem(ids, boss, lv) {
   const roll = () => { let x = Math.random() * 100; for (let i = 0; i < RARITY.length; i++) { x -= RARITY[i].w; if (x <= 0) return i; } return 0; };
   let r = Math.max(roll(), qualFloor(lv || 0)); if (boss) r = Math.min(RARITY.length - 1, Math.max(r, roll(), 1));
@@ -2516,8 +2525,8 @@ function showSelect() {
   const lock = (icon, name, tag, cd) => `<div class="card" style="opacity:.5;cursor:default"><span class="icon">${icon}</span><span><span class="ct">${name}</span><span class="tag">${tag}</span><div class="cd">${cd}</div></span></div>`;
   const scard = (name, i) => { const st = byNo[i + 1];
     if (!st) return lock(i + 1, name, '制作中', '后续版本开放');
-    if (!stageOpen(st)) return lock(i + 1, name, '未开放', lockWhy(st));
-    return `<button class="card ${selStage === st.id ? 'sel' : ''}" data-act="stage" data-id="${st.id}"><span class="icon">${st.no}</span><span><span class="ct">${st.name}</span><span class="tag">${st.year}　难度 ${st.lv}${save.cleared[st.id] ? '　已通关' : ''}</span><div class="cd">${st.goal}</div></span></button>`; };
+    if (!stageOpen(st)) return lock(i + 1, name, '未开放', lockWhy(st) + dropText(st));
+    return `<button class="card ${selStage === st.id ? 'sel' : ''}" data-act="stage" data-id="${st.id}"><span class="icon">${st.no}</span><span><span class="ct">${st.name}</span><span class="tag">${st.year}　难度 ${st.lv}${save.cleared[st.id] ? '　已通关' : ''}</span><div class="cd">${st.goal}</div>${dropText(st)}</span></button>`; };
   const ltabs = [['main', '主线'], ...Object.entries(FACTIONS).map(([k, f]) => [k, f.name])].map(([k, n]) => `<button class="btn ${selLine === k ? '' : 'alt'}" style="margin:0;padding:7px 4px;font-size:15px" data-act="line" data-id="${k}">${n}</button>`).join('');
   let lbody;
   if (selLine === 'main') lbody = `<div class="small" style="margin:2px 0 6px">三国各大战役，主要掉落套装。每场要求副线（蜀魏吴群雄任一条）打到「难度 − 2」关。</div>` + MAINLINE.map(scard).join('');
@@ -2528,8 +2537,8 @@ function showSelect() {
       const done = chSt.filter(x => save.cleared[x.id]).length;
       return `<div class="ct" style="margin:8px 0 4px">第${'一二三四五六七八九十'[i]}章 ${n}　<span class="tag">${done}/10　章末解锁：${hero}</span></div>` + chSt.map(st => {
         const tag = { normal: '', elite: '　精英', final: '　大战' }[st.type] || '';
-        if (!stageOpen(st)) return lock(st.no, st.name, '未开放' + tag, lockWhy(st));
-        return `<button class="card ${selStage === st.id ? 'sel' : ''}" data-act="stage" data-id="${st.id}"><span class="icon">${st.no}</span><span><span class="ct">${st.name}</span><span class="tag">${(st.len / 60)} 分钟${tag}　难度 ${st.lv}${save.cleared[st.id] ? '　已通关' : ''}</span><div class="cd">${st.goal}</div></span></button>`; }).join(''); }).join(''); }
+        if (!stageOpen(st)) return lock(st.no, st.name, '未开放' + tag, lockWhy(st) + dropText(st));
+        return `<button class="card ${selStage === st.id ? 'sel' : ''}" data-act="stage" data-id="${st.id}"><span class="icon">${st.no}</span><span><span class="ct">${st.name}</span><span class="tag">${(st.len / 60)} 分钟${tag}　难度 ${st.lv}${save.cleared[st.id] ? '　已通关' : ''}</span><div class="cd">${st.goal}</div>${dropText(st)}</span></button>`; }).join(''); }).join(''); }
   if (!heroOpen(HEROES[selHero])) selHero = 'guan';
   if (!stageOpen(STAGES[selStage])) selStage = 'shu1';
   const keep = ov.dataset.sel === '1' ? { p: (ov.querySelector('.panel') || {}).scrollTop || 0, l: (document.getElementById('stageList') || {}).scrollTop || 0, line: ov.dataset.line } : null;

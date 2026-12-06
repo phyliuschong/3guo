@@ -67,7 +67,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.38';
+const GAME_VERSION = '0.39';
 let pendingUpdate = null;
 const SPEED = Math.max(0.1, Math.min(20, parseFloat(qs.get('speed')) || 1));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1752,6 +1752,7 @@ function fireWeapon(w, dt, p) {
       }
     }
     evoPost(w, p);
+    w.cdMax = w.t;
   }
 }
 function aimAng(range) { const p = G.p, tg = nearest(p.x, p.y, range); return tg ? Math.atan2(tg.y - p.y, tg.x - p.x) : Math.atan2(p.fy, p.fx); }
@@ -2423,16 +2424,22 @@ function drawHud() {
   ctx.fillStyle = '#fff6e0'; ctx.font = `11px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText(`${Math.ceil(p.hp)}/${p.maxHp}`, 16, top + 23);
   // 武器图标
   let ix = 12;
-  for (const w of G.weapons) { const ch = w.evo ? EVO[w.id].ch : WEAPONS[w.id].ch; drawSprite(ch, w.evo ? '#b3261e' : '#5a4632', 10, ix + 10, top + 66); ix += 24; }
+  for (const w of G.weapons) { const ch = w.evo ? EVO[w.id].ch : WEAPONS[w.id].ch; drawSprite(ch, w.evo ? '#b3261e' : '#5a4632', 10, ix + 10, top + 66);
+    if (w.cdMax > 0 && w.t > 0 && w.id !== 'shield') { const cx = ix + 10, cy = top + 66, f = Math.min(1, w.t / w.cdMax);
+      ctx.fillStyle = 'rgba(20,15,10,0.55)'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, 11, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); ctx.closePath(); ctx.fill();
+      ctx.font = `700 11px ${FONT}`; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#1c1712'; const tx = w.t >= 10 ? Math.ceil(w.t) + '' : w.t.toFixed(1);
+      ctx.strokeText(tx, cx, cy + 22); ctx.fillStyle = '#fff6e0'; ctx.fillText(tx, cx, cy + 22); ctx.textAlign = 'left'; }
+    ix += 24; }
   ix = 12;
-  for (const k in G.passives) { drawSprite(PE(k) ? PEVO[k].ch : PASSIVES[k].ch, PE(k) ? '#b3261e' : '#2b5d8a', 9, ix + 10, top + 89); ix += 22; }
-  for (const k of G.strats) { drawSprite(STRATS[k].ch, '#2f7d4a', 9, ix + 10, top + 89); ix += 22; }
+  for (const k in G.passives) { drawSprite(PE(k) ? PEVO[k].ch : PASSIVES[k].ch, PE(k) ? '#b3261e' : '#2b5d8a', 9, ix + 10, top + 106); ix += 22; }
+  for (const k of G.strats) { drawSprite(STRATS[k].ch, '#2f7d4a', 9, ix + 10, top + 106); ix += 22; }
   // 士气
   const mw = Math.min(220, W * 0.5), my = H - 22;
   ctx.fillStyle = 'rgba(28,23,18,0.8)'; ctx.fillRect(W / 2 - mw / 2 - 2, my - 2, mw + 4, 12);
   ctx.fillStyle = p.morale >= G.moraleNeed ? '#e0a020' : '#c0841a'; ctx.fillRect(W / 2 - mw / 2, my, mw * Math.min(1, p.morale / G.moraleNeed), 8);
   ctx.fillStyle = '#2a2118'; ctx.font = `12px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('士气', W / 2, my - 6);
   skillBtn.classList.toggle('ready', p.morale >= G.moraleNeed);
+  { const pct = Math.min(100, Math.floor(p.morale / G.moraleNeed * 100)), txt = pct >= 100 ? G.hero.skill : `${G.hero.skill}\n士气 ${pct}%`; if (skillBtn.dataset.t !== txt) { skillBtn.dataset.t = txt; skillBtn.innerHTML = pct >= 100 ? G.hero.skill : `<div>${G.hero.skill}<div style="font-size:12px;margin-top:2px">士气 ${pct}%</div></div>`; } }
   // Boss 血条
   if (G.boss && !G.boss.dead) {
     const bw = Math.min(360, W - 40), by = top + 128;

@@ -70,7 +70,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.71';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '0.72';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -3482,6 +3482,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '0.72', d: '2026-12-07', zh: ['玩家版本说明只写当前版本的内容（用户要求），不再列出旧版本或以后的计划'], en: ['Player release notes now describe only the current version'] },
   { v: '0.71', d: '2026-12-07', zh: ['发布正式版 0.9（公测）：写好玩家版本说明；老玩家升级后第一次打开会看到版本说明'], en: ['Released 0.9 (open beta) with player release notes; returning players see them on first open'] },
   { v: '0.70', d: '2026-12-07', zh: ['测试版管理员登录页、登录/注册页、找回密码页也加上关羽图标和标题横幅'], en: ['The test-build admin gate, log in / sign up and password pages now show the Guan Yu icon and title banner'] },
   { v: '0.69', d: '2026-12-07', zh: ['修正：在反馈、回复、登录等输入框里打不出空格（空格被当成绝技键）'], en: ['Fixed: spaces could not be typed in feedback, reply, login and other text boxes (Space was taken as the ultimate key)'] },
@@ -3532,32 +3533,29 @@ const NEWS_KEY = 'sgss_seen_ver', REL_KEY = 'sgss_seen_rel';
 // 玩家看的「版本说明」：每个正式版一项，把多次开发更新合并成玩家看得懂的改动（最新在前）
 const RELEASES = [
   { v: '0.9', d: '2026-12-07', zh: [
-    '游戏正式命名为「三国万人敌」，换上新图标和标题横幅',
-    '魏、吴、群雄三条线开放到第三章（各 30 关），新武将许褚、太史慈、陈宫，新敌将和新宝物',
-    '蜀线暂时开放前 30 关，后面的关卡还在打磨，之后再开放',
-    '主线战役更容易开放：副线打到「难度 − 5」关即可',
-    '新的开始页：可选登录、注册或游客进入；登录后首页就是营帐，出征和系统一键可达',
-    '新增「系统」页：账号、声音、语言、意见反馈、隐私政策和删除账号都在这里',
-    '新增「意见反馈」：遇到问题或有建议可以直接告诉我们，登录玩家还能在「我的反馈」看到回复',
-    '有新版本时会主动提示并自动更新，打仗中不会被打断',
-    '修正多处小问题，例如输入框里打不出空格'],
+    '游戏名：三国万人敌',
+    '副线：蜀线、魏线、吴线、群雄线各 30 关',
+    '主线战役 10 场：副线任一条打到「难度 − 5」关即可开放对应战役',
+    '可用武将包括关羽、诸葛亮、张飞、刘备、赵云、曹操、夏侯惇、典韦、许褚、孙坚、黄盖、孙策、太史慈、吕布、高顺、貂蝉、陈宫',
+    '开始页可选登录、注册或游客进入；首页是营帐，出征和系统一键可达',
+    '系统页：账号、声音、语言、意见反馈、隐私政策、删除账号',
+    '意见反馈：登录玩家可在「我的反馈」查看回复',
+    '有新版本时自动提示并更新，打仗中不会被打断'],
   en: [
-    'The game is now called 3 Kingdoms Unlimited, with a new icon and title banner',
-    'Wei, Wu and Warlords lines now go up to Chapter 3 (30 stages each), with new heroes Xu Chu, Taishi Ci and Chen Gong, plus new enemy officers and treasures',
-    'The Shu line is open up to stage 30 for now; later stages are being polished and will return',
-    'Main campaign battles unlock sooner: a side line only needs to reach stage “difficulty − 5”',
-    'New start page: log in, sign up or play as a guest; after that, the Camp is your home page with Battle and System one tap away',
-    'New System page with account, sound, language, feedback, privacy policy and delete account',
-    'New Feedback: send us bugs or ideas; logged-in players can read our replies under My Feedback',
-    'New versions are detected and installed automatically, without interrupting a battle',
-    'Various fixes, such as spaces not typing in text boxes'] },
+    'Game name: 3 Kingdoms Unlimited',
+    'Side lines: Shu, Wei, Wu and Warlords, 30 stages each',
+    '10 main campaign battles: each opens once any side line reaches stage “difficulty − 5”',
+    'Playable heroes include Guan Yu, Zhuge Liang, Zhang Fei, Liu Bei, Zhao Yun, Cao Cao, Xiahou Dun, Dian Wei, Xu Chu, Sun Jian, Huang Gai, Sun Ce, Taishi Ci, Lü Bu, Gao Shun, Diaochan and Chen Gong',
+    'Start page: log in, sign up or play as a guest; the Camp is your home page, with Battle and System one tap away',
+    'System page: account, sound, language, feedback, privacy policy and delete account',
+    'Feedback: logged-in players can read replies under My Feedback',
+    'New versions are detected and installed automatically, without interrupting a battle'] },
 ];
 function showRelNotes(onlyNew) {
   try { localStorage.setItem(REL_KEY, RELEASE_VERSION); } catch (e) {}
   ov.dataset.screen = 'news';
   ov.innerHTML = `<div class="panel"><h2>${onlyNew ? '新版本' : '版本说明'}</h2><div class="sub">当前版本 v${RELEASE_VERSION}</div>
-    <div style="max-height:58vh;overflow-y:auto;-webkit-overflow-scrolling:touch;margin:8px 0">${newsHtml(onlyNew ? RELEASES.slice(0, 1) : RELEASES)}</div>
-    ${onlyNew && RELEASES.length > 1 ? `<button class="btn alt" data-act="relnotes">全部版本说明</button>` : ''}
+    <div style="max-height:58vh;overflow-y:auto;-webkit-overflow-scrolling:touch;margin:8px 0">${newsHtml(RELEASES.slice(0, 1))}</div>
     <button class="btn" data-act="title">${onlyNew ? '知道了' : '返回'}</button></div>`;
   showOv();
 }

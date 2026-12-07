@@ -70,7 +70,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.64';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '0.65';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -3480,6 +3480,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '0.65', d: '2026-12-07', zh: ['主线战役开放要求降低：副线打到「难度 − 5」关即可（原来是 − 2），主线第 10 场长坂坡只需副线第 30 关'], en: ['Main campaign unlocks are easier: a side line only needs to reach stage “difficulty − 5” (was − 2); battle 10, Changban, now needs side stage 30'] },
   { v: '0.64', d: '2026-12-07', zh: ['游戏正式名改为「三国万人敌」（英文 3 Kingdoms Unlimited）', '登录页和主页换成按语言显示的标题 logo；新 App 图标加上游戏名'], en: ['The game is now called 3 Kingdoms Unlimited (Chinese: 三国万人敌)', 'Start page and main menu show a title logo in your language; the new app icon includes the game name'] },
   { v: '0.63', d: '2026-12-07', zh: ['管理员可以在「反馈管理」里回复玩家', '登录玩家在「我的反馈」里能看到自己提交的反馈和管理员回复，有新回复时「系统」按钮会亮红点'], en: ['Admins can reply to players in Feedback Admin', 'Logged-in players can see their own feedback and admin replies under My Feedback; a red dot on System marks new replies'] },
   { v: '0.62', d: '2026-12-07', zh: ['新 App 图标：关羽被围；网页加到主屏幕时也会用这个图标'], en: ['New app icon: Guan Yu surrounded; also used when adding the web game to your Home Screen'] },
@@ -3796,8 +3797,8 @@ function heroHidden(h) { if (save.unlocked[h.id]) return false; const st = Objec
 function lineStages(ln) { return Object.values(STAGES).filter(x => x.line === ln && !stageHidden(x)).sort((a, b) => a.no - b.no); }
 function lineFrontier(ln) { const a = lineStages(ln); return a.find(x => !save.cleared[x.id]) || a[a.length - 1]; }
 function heroOpen(h) { return !h.locked || save.unlocked[h.id] || (h.openWith && save.cleared[h.openWith]); }
-// 主线需要副线进度：副线（蜀魏吴群雄任一条）最远通关到第 (难度-2) 关
-const mainReq = st => st.line === 'main' ? Math.max(0, (st.lv || 10) - 2) : 0;
+// 主线需要副线进度：副线（蜀魏吴群雄任一条）最远通关到第 (难度-5) 关（v0.65 由 -2 降为 -5，正式版副线只开到 30 关）
+const mainReq = st => st.line === 'main' ? Math.max(0, (st.lv || 10) - 5) : 0;
 function sideBest() { let b = 0; for (const k in save.cleared) { const t = STAGES[k]; if (t && t.line !== 'main' && save.cleared[k]) b = Math.max(b, t.no); } return b; }
 function stageOpen(st) { return save.cleared[st.id] || ((!st.need || save.cleared[st.need]) && sideBest() >= mainReq(st)); }
 function lockWhy(st) { return st.need && !save.cleared[st.need] ? `先通关「${STAGES[st.need].name}」` : `副线（蜀魏吴群雄任一条）先打到第 ${mainReq(st)} 关，目前 ${sideBest()} 关`; }
@@ -3824,7 +3825,7 @@ function showSelect() {
   if (selLine === 'main') {
     const all = lineStages('main'), fr = lineFrontier('main'), fi = all.indexOf(fr), allDone = all.every(x => save.cleared[x.id]);
     const later = MAINLINE.length - (fi + 1);
-    lbody = `<div class="small" style="margin:2px 0 6px">三国各大战役，主要掉落套装。每场要求副线（蜀魏吴群雄任一条）打到「难度 − 2」关。最新一场排在最前，往下是已通关的战役。</div>`
+    lbody = `<div class="small" style="margin:2px 0 6px">三国各大战役，主要掉落套装。每场要求副线（蜀魏吴群雄任一条）打到「难度 − 5」关。最新一场排在最前，往下是已通关的战役。</div>`
       + (later > 0 ? note(`之后还有 ${later} 场战役${allDone ? '（制作中）' : '，通关上一场后依次开放'}：${MAINLINE.slice(fi + 1, fi + 4).join('、')}${later > 3 ? '…' : ''}`) : '')
       + sCard(fr, !allDone) + all.slice(0, fi).reverse().map(x => sCard(x)).join('');
   } else {

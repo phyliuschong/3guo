@@ -67,7 +67,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.40';
+const GAME_VERSION = '0.41';
 let pendingUpdate = null;
 const SPEED = Math.max(0.1, Math.min(20, parseFloat(qs.get('speed')) || 1));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -153,7 +153,8 @@ function authMsg(m) {
   if (/email not confirmed/i.test(m)) return '邮箱还没确认，请先点邮件里的确认链接';
   if (/password/i.test(m) && /(6|short|weak)/i.test(m)) return '密码太短，至少 6 位';
   if (/valid email|invalid.*email|email.*invalid/i.test(m)) return '邮箱格式不对';
-  if (/rate limit|too many/i.test(m)) return '操作太频繁，请稍后再试';
+  if (/rate limit|too many/i.test(m)) return '操作太频繁，请稍后再试（邮件每小时只能发几封）';
+  if (/same.*password|different from the old/i.test(m)) return '新密码不能和旧密码一样';
   return m;
 }
 function setSession(sess) {
@@ -175,6 +176,28 @@ async function signUp(email, password, nickname) {
 }
 async function signIn(email, password) {
   setSession(await sbFetch('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } }));
+  await afterLogin();
+}
+// 忘记密码：发重置邮件，邮件里的链接会带 #access_token=…&type=recovery 回到游戏
+function gameURL() { return location.origin + location.pathname; }
+async function sendRecovery(email) {
+  await sbFetch('/auth/v1/recover?redirect_to=' + encodeURIComponent(gameURL()), { method: 'POST', body: { email } });
+}
+let RECOVERY = null; // { access_token, refresh_token, expires_in } 或 { error }
+function grabRecovery() {
+  const h = location.hash.replace(/^#/, ''), q = location.search.replace(/^\?/, '');
+  const pr = new URLSearchParams(h || ''), pq = new URLSearchParams(q || '');
+  const get = k => pr.get(k) || pq.get(k);
+  if (get('type') === 'recovery' && get('access_token')) RECOVERY = { access_token: get('access_token'), refresh_token: get('refresh_token'), expires_in: +get('expires_in') || 3600 };
+  else if (get('error_code') || get('error_description')) RECOVERY = { error: get('error_code') || get('error_description') };
+  if (RECOVERY) { try { sessionStorage.setItem('sgss_recovery', JSON.stringify(RECOVERY)); } catch (e) {} try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+  else { try { RECOVERY = JSON.parse(sessionStorage.getItem('sgss_recovery') || 'null'); } catch (e) {} }
+}
+async function finishRecovery(password) {
+  const r = RECOVERY;
+  const user = await sbFetch('/auth/v1/user', { method: 'PUT', headers: { Authorization: 'Bearer ' + r.access_token }, body: { password } });
+  setSession({ access_token: r.access_token, refresh_token: r.refresh_token, expires_in: r.expires_in, user });
+  RECOVERY = null; try { sessionStorage.removeItem('sgss_recovery'); } catch (e) {}
   await afterLogin();
 }
 async function afterLogin() {
@@ -2615,6 +2638,7 @@ function esc(t) { return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 let authTab = 'login';
 function showAuth(msg, ok) {
   G = null; pauseBtn.style.display = 'none'; skillBtn.style.display = 'none';
+  if (authTab === 'forgot' || authTab === 'newpass') return showRecover(msg, ok);
   const reg = authTab === 'reg';
   const tab = (k, n) => `<button class="btn ${authTab === k ? '' : 'alt'}" style="margin:0;padding:8px;font-size:16px" data-act="atab" data-id="${k}">${n}</button>`;
   ov.innerHTML = `<div class="panel"><h2>${reg ? '注册账号' : '登录'}</h2>
@@ -2626,6 +2650,7 @@ function showAuth(msg, ok) {
       ${msg ? `<div class="small" style="color:${ok ? '#2f7d4a' : '#b3261e'};font-size:14px">${esc(msg)}</div>` : ''}
       <button class="btn" type="submit" id="aSubmit">${reg ? '注册并登录' : '登录'}</button>
     </form>
+    ${reg ? '' : '<button class="btn alt" style="margin:4px 0;padding:6px;font-size:15px" data-act="atab" data-id="forgot">忘记密码？</button>'}
     <div class="small">${reg ? '注册后，你的武将、装备和军功会存到云端，换手机登录也能接着玩。' : '登录后会读取你的云存档。'}</div>`
     : `<div class="sub">在线账号还没开通（需要先配置 Supabase）。现在可以先用游客模式玩，进度存在本机。</div>`}
     <button class="btn alt" data-act="title">${authReady() ? '先用游客模式' : '返回'}</button></div>`;
@@ -2643,7 +2668,53 @@ function showAuth(msg, ok) {
     } catch (e) { showAuth(e.message); }
   });
 }
+function showRecover(msg, ok) {
+  G = null; pauseBtn.style.display = 'none'; skillBtn.style.display = 'none';
+  const np = authTab === 'newpass';
+  const note = msg ? `<div class="small" style="color:${ok ? '#2f7d4a' : '#b3261e'};font-size:14px">${esc(msg)}</div>` : '';
+  ov.innerHTML = np ? `<div class="panel"><h2>设置新密码</h2>
+    <div class="sub">邮箱验证通过，请输入新密码。</div>
+    <form id="rForm" autocomplete="on">
+      <input class="inp" id="rPass" type="password" placeholder="新密码（至少 6 位）" autocomplete="new-password" minlength="6" required>
+      <input class="inp" id="rPass2" type="password" placeholder="再输入一次新密码" autocomplete="new-password" minlength="6" required>
+      ${note}
+      <button class="btn" type="submit" id="rSubmit">保存新密码并登录</button>
+    </form>
+    <button class="btn alt" data-act="rcancel">取消</button></div>`
+  : `<div class="panel"><h2>找回密码</h2>
+    <div class="sub">输入注册时用的邮箱，我们会发一封「重置密码」邮件。用这台手机打开邮件、点里面的链接，就会回到游戏设置新密码。</div>
+    <form id="rForm" autocomplete="on">
+      <input class="inp" id="rEmail" type="email" placeholder="邮箱" autocomplete="email" required>
+      ${note}
+      <button class="btn" type="submit" id="rSubmit">发送重置邮件</button>
+    </form>
+    <button class="btn alt" data-act="atab" data-id="login">返回登录</button></div>`;
+  showOv();
+  const f = document.getElementById('rForm');
+  f.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const btn = document.getElementById('rSubmit'); btn.disabled = true; btn.textContent = '请稍候…';
+    try {
+      if (np) {
+        const a = document.getElementById('rPass').value, b = document.getElementById('rPass2').value;
+        if (a !== b) { showRecover('两次输入的密码不一样'); return; }
+        await finishRecovery(a);
+        authTab = 'login'; AUTH.status = '新密码已保存，已登录'; showTitle();
+      } else {
+        await sendRecovery(document.getElementById('rEmail').value.trim());
+        showRecover('邮件已发出（如果这个邮箱注册过）。请到邮箱查看，几分钟没收到就看看垃圾邮件。', true);
+      }
+    } catch (e) {
+      if (np && (e.status === 401 || e.status === 403)) { RECOVERY = null; try { sessionStorage.removeItem('sgss_recovery'); } catch (x) {} authTab = 'forgot'; showRecover('重置链接已过期，请重新发送邮件'); return; }
+      showRecover(e.message);
+    }
+  });
+}
 function showTitle() {
+  if (RECOVERY) {
+    if (RECOVERY.error) { RECOVERY = null; try { sessionStorage.removeItem('sgss_recovery'); } catch (e) {} authTab = 'forgot'; showRecover('重置链接无效或已过期，请重新发送邮件'); return; }
+    authTab = 'newpass'; showRecover(); return;
+  }
   if (pendingUpdate) { location.replace(location.pathname + '?v=' + pendingUpdate); return; }
   G = null; pauseBtn.style.display = 'none'; skillBtn.style.display = 'none'; ov.dataset.screen = '';
   ov.innerHTML = `<div class="panel"><h1>三国生存</h1><div class="sub">原型 v${GAME_VERSION} · 蜀线前三章 + 主线 10 场</div>${save.salvNote ? `<div class="sub" style="color:#2f7d4a">装备整理：${save.salvNote} 件旧散件已自动分解成军功</div>` : ''}
@@ -2824,6 +2895,7 @@ ov.addEventListener('click', e => {
   else if (act === 'mute') { setMute(!save.mute); showTitle(); }
   else if (act === 'auth') { authTab = 'login'; showAuth(); }
   else if (act === 'atab') { authTab = b.dataset.id; showAuth(); }
+  else if (act === 'rcancel') { RECOVERY = null; try { sessionStorage.removeItem('sgss_recovery'); } catch (e) {} authTab = 'login'; showTitle(); }
   else if (act === 'logout') { b.disabled = true; signOut().then(showTitle); }
   else if (act === 'talent') { const id = b.dataset.id, l = save.talents[id]; if (l < TMAX && save.merit >= TCOST[l]) { save.merit -= TCOST[l]; save.talents[id]++; store(); } showCamp(); }
   else if (act === 'card') { applyCard(G.cards[+b.dataset.i]); afterChoice(); }
@@ -3002,8 +3074,10 @@ function frame(now) {
   render();
   requestAnimationFrame(frame);
 }
+grabRecovery();
+const bootRecovery = !!RECOVERY;
 showTitle();
-restoreSession();
+if (!bootRecovery) restoreSession();
 // 自动检查新版本：手机浏览器或主屏幕 App 会缓存旧页面，发现网上有新版本就自动刷新
 function checkUpdate() {
   if (location.protocol === 'file:') return;

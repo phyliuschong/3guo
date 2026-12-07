@@ -70,7 +70,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.79';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '0.80';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -2583,14 +2583,15 @@ function halberdSweep(w) {
 }
 function updateShield(w, dt) {
   const p = G.p, n = 1 + Math.floor((w.lvl + 1) / 2) + S.amount + (w.evo ? 2 : 0), R = 72 * S.area;
-  w.a = (w.a || 0) + dt * 3.2;
+  const sp = 1 / Math.max(0.35, S.cd || 1); // v0.80 鼓舞、冷却缩减让藤牌转得更快、撞得更勤
+  w.a = (w.a || 0) + dt * 3.2 * sp;
   w.pos = [];
   for (let i = 0; i < n; i++) {
     const a = w.a + i / n * Math.PI * 2, x = p.x + Math.cos(a) * R, y = p.y + Math.sin(a) * R;
     w.pos.push({ x, y });
     query(x, y, 15, e => {
       if (e.shieldHit > 0) return;
-      e.shieldHit = 0.5; G.fx.push({ k: 'ring', x, y, r: 0, R: 22, t: 0.18, T: 0.18, c: '#c49a52' });
+      e.shieldHit = 0.5 / sp; G.fx.push({ k: 'ring', x, y, r: 0, R: 22, t: 0.18, T: 0.18, c: '#c49a52' });
       const d = Math.hypot(e.x - p.x, e.y - p.y) || 1;
       hit(e, 8 + w.lvl * 4, { kx: (e.x - p.x) / d * 200, ky: (e.y - p.y) / d * 200 });
     });
@@ -3559,6 +3560,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '0.80', d: '2026-12-08', zh: ['藤牌受冷却加成影响：鼓舞、冷却缩减会让藤牌转得更快，同一敌人被撞的间隔也更短'], en: ['Rattan Shields now benefit from cooldown bonuses: Encourage and cooldown reduction make them spin faster and hit the same enemy more often'] },
   { v: '0.79', d: '2026-12-08', zh: ['修复：英文版选关页「亲兵上阵」里的亲兵名字显示成中文'], en: ['Fix: guard names in the stage screen deployment row showed in Chinese in English mode'] },
   { v: '0.78', d: '2026-12-08', zh: ['选关页按所选难度显示进度：难度按钮移到关卡列表上方，最新一关、已通关和锁定说明都跟着难度走（修复选了难度仍卡在正常进度）', '亲兵上阵数改为亲兵上限 − 1', '亲兵页已得到的排在上面，未得到的灰底', '武将熟练度经验也按难度倍数加减'], en: ['Stage list follows the selected difficulty: the difficulty buttons sit above the list, and the latest stage, cleared marks and lock reasons follow it (fixes progress stuck on Normal)', 'Guards deployed = guard cap − 1', 'Guards tab: recruited guards first, unrecruited ones on grey', 'Hero proficiency XP also scales with the difficulty multiplier'] },
   { v: '0.77', d: '2026-12-07', zh: ['军功按难度倍数加减（熟练度经验不变）', '难度按钮不再显示倍数，改为文字说明'], en: ['Merit now scales with the difficulty multiplier (hero XP unchanged)', 'Difficulty buttons no longer show multipliers; a short description is shown instead'] },

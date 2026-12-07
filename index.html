@@ -67,7 +67,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.46';
+const GAME_VERSION = '0.47';
 let pendingUpdate = null;
 const SPEED = Math.max(0.1, Math.min(20, parseFloat(qs.get('speed')) || 1));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -315,7 +315,7 @@ const TALENTS = [
   { id: 'jiang', name: '将', desc: l => `生命上限 +${Math.round(TEFF(l) * 10)}%` },
   { id: 'bing', name: '兵', desc: l => `伤害 +${Math.round(TEFF(l) * 6)}%` },
   { id: 'mou', name: '谋', desc: l => `经验 +${Math.round(TEFF(l) * 6)}%，每局重抽 ${Math.floor(TEFF(l))} 次` },
-  { id: 'liang', name: '粮', desc: l => `拾取范围 +${Math.round(TEFF(l) * 12)}%，每秒回血 +${(TEFF(l) * 0.2).toFixed(1)}` },
+  { id: 'liang', name: '粮', desc: l => `拾取范围 +${Math.round(TEFF(l) * 12)}%，每秒回血 +${(l * 0.5).toFixed(1)}% 生命上限` },
 ];
 // 天赋 10 级：前 3 级每级全额，第 4 级起每级效果减半、价格越来越高
 const TCOST = [60, 150, 300, 500, 800, 1200, 1700, 2300, 3000, 4000], TMAX = 10;
@@ -1629,6 +1629,8 @@ function playerAttrs(id, mods) {
     crit: Math.min(CRIT_MAX, 5 + ATTRS.crit.per * a.crit) };
 }
 // 敌兵伤害：近战每关 +1（精英 +1.5、Boss +2），远程每关 +0.7，范围技能每关 +1
+// 前期减伤（v0.47 用户反馈前期伤害太高）：难度 1 敌伤 ×0.6，逐级回升，难度 15 起 ×1
+const eEarly = L => L >= 15 ? 1 : 0.6 + 0.4 * (L - 1) / 14;
 const eMelee = (L, ty) => L * (ty && ty.boss ? 2 : ty && ty.elite ? 1.5 : 1), eRanged = L => 0.7 * L;
 // 绝技伤害系数（攻击的百分比）
 const SKPOW = { guan: [['冲撞', 30], ['刀气每秒', 70]], lvbu: [['巨箭', 300]], zhangfei: [['怒吼', 45]], liubei: [['关羽虚影', 38], ['张飞虚影', 44]],
@@ -1684,7 +1686,7 @@ function computeStats() {
     area: 1 + 0.1 * (p.yuanmou || 0) + 0.2 * PE('yuanmou') + G.mods.area,
     speed: h.speed * (1 + 0.08 * (p.jixing || 0) + 0.15 * PE('jixing') + G.mods.speed + 0.1 * T('l_chitu') + 0.1 * T('y_ma') + 0.05 * T('x_you') + 0.1 * T('b_su') + 0.1 * T('m_ying')) * (G.qjT > 0 ? 1.7 : 1) * (G.bwT > 0 ? 1.3 : 1) * (G.jyT > 0 ? 1.4 : 1),
     armor: (p.jianjia || 0) + G.mods.armor + (h.id === 'gaoshun' ? 2 + T('o_jia') : 0) + (h.id === 'huanggai' ? 2 * T('k_jia') : 0) + (h.id === 'dianwei' ? 2 * T('e_jia') : 0),
-    regen: 0.3 * (p.tuntian || 0) + 1.5 * PE('tuntian') + 0.2 * t.liang + G.mods.regen + (h.id === 'liubei' ? 0.5 + 0.5 * T('d_de') : 0) + (h.id === 'huanggai' ? 0.5 * T('k_zhong') : 0) + (h.id === 'diaochan' ? 0.5 * T('m_xin') : 0),
+    regen: 0.3 * (p.tuntian || 0) + 1.5 * PE('tuntian') + G.mods.regen + (h.id === 'liubei' ? 0.5 + 0.5 * T('d_de') : 0) + (h.id === 'huanggai' ? 0.5 * T('k_zhong') : 0) + (h.id === 'diaochan' ? 0.5 * T('m_xin') : 0),
     pickup: 90 * (1 + 0.25 * (p.chihou || 0) + 0.12 * t.liang + G.mods.pickup) * (1 + PE('chihou')),
     xp: 1 + 0.08 * (p.zhongshang || 0) + 0.25 * PE('zhongshang') + 0.06 * t.mou + G.mods.xp + (h.id === 'sunjian' ? 0.15 * T('s_xi') : 0),
     amount: (p.lianhuan || 0) + PE('lianhuan'),
@@ -1798,6 +1800,7 @@ function hurtPlayer(d) {
   if (G.mods.special.xianzhen && p.hp < p.maxHp * 0.5) d *= 1 - Math.min(0.6, 0.3 * G.mods.special.xianzhen);
   if (PE('jixing') && p.moving && Math.random() < 0.15) { addText(p.x, p.y - 22, '闪', '#2b5d8a'); p.iframes = 0.3; return; }
   if (G.tbT > 0) d *= 0.7;
+  d *= eEarly(G.L || 10);
   d *= defMul((G.def || 0) + 25 * PE('jianjia'), G.L || 10);
   d = Math.max(1, Math.round(Math.max(d * 0.7, d - S.armor))); // 护甲最多抵掉 30%
   if (G.mods.special.hebei) G.hbT = 3 * G.mods.special.hebei;
@@ -2473,7 +2476,7 @@ function update(dt) {
   if (PE('chihou')) { G.vacT = (G.vacT || 20) - dt; if (G.vacT <= 0) { G.vacT = 20; for (const gm of G.gems) if (gm.kind === 'xp') gm.mag = true; banner('千里眼', '吸取全场经验'); } }
   if (ml > 0.15) { p.fx = mx / ml; p.fy = my / ml; }
   p.iframes -= dt;
-  p.hp = Math.min(p.maxHp, p.hp + S.regen * dt);
+  p.hp = Math.min(p.maxHp, p.hp + (S.regen + p.maxHp * 0.005 * (save.talents.liang || 0)) * dt);
   G.windT = Math.max(0, G.windT - dt); G.xlT = Math.max(0, (G.xlT || 0) - dt); G.hbT = Math.max(0, (G.hbT || 0) - dt); G.fjT = Math.max(0, (G.fjT || 0) - dt);
   G.fearT = Math.max(0, G.fearT - dt);
   G.kongCd = Math.max(0, G.kongCd - dt);

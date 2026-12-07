@@ -70,7 +70,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.80';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '0.81';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -3560,6 +3560,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '0.81', d: '2026-12-08', zh: ['系统页「删除账号」改为小字链接，和「隐私政策」并排'], en: ['System page: Delete account is now a small link next to Privacy Policy'] },
   { v: '0.80', d: '2026-12-08', zh: ['藤牌受冷却加成影响：鼓舞、冷却缩减会让藤牌转得更快，同一敌人被撞的间隔也更短'], en: ['Rattan Shields now benefit from cooldown bonuses: Encourage and cooldown reduction make them spin faster and hit the same enemy more often'] },
   { v: '0.79', d: '2026-12-08', zh: ['修复：英文版选关页「亲兵上阵」里的亲兵名字显示成中文'], en: ['Fix: guard names in the stage screen deployment row showed in Chinese in English mode'] },
   { v: '0.78', d: '2026-12-08', zh: ['选关页按所选难度显示进度：难度按钮移到关卡列表上方，最新一关、已通关和锁定说明都跟着难度走（修复选了难度仍卡在正常进度）', '亲兵上阵数改为亲兵上限 − 1', '亲兵页已得到的排在上面，未得到的灰底', '武将熟练度经验也按难度倍数加减'], en: ['Stage list follows the selected difficulty: the difficulty buttons sit above the list, and the latest stage, cleared marks and lock reasons follow it (fixes progress stuck on Normal)', 'Guards deployed = guard cap − 1', 'Guards tab: recruited guards first, unrecruited ones on grey', 'Hero proficiency XP also scales with the difficulty multiplier'] },
@@ -3854,8 +3855,7 @@ function showSys() {
     ${AUTH.status ? `<div class="small">${esc(AUTH.status)}</div>` : ''}
     ${RELEASES.length ? `<button class="btn alt" data-act="relnotes">版本说明</button>` : ''}
     <div class="small" style="text-align:left">操作：手指按住屏幕任意处拖动即可移动，攻击全自动。士气满后点右下角释放绝技。电脑上可用 WASD 和空格。支持蓝牙手柄：摇杆移动，A 键绝技，Start 暂停。</div>
-    <div class="small" style="margin:10px 0 0"><a href="privacy.html" target="_blank" style="color:#6b5a3a">隐私政策</a></div>
-    ${AUTH.user ? `<button class="btn alt" style="margin-top:14px;color:#b3261e;border-color:#b3261e" data-act="delacct">删除账号</button>` : ''}
+    <div class="small" style="margin:10px 0 0"><a href="privacy.html" target="_blank" style="color:#6b5a3a">隐私政策</a>${AUTH.user ? `<span style="margin:0 10px;color:#b8a888">|</span><a role="button" data-act="delacct" style="color:#6b5a3a;text-decoration:underline;cursor:pointer">删除账号</a>` : ''}</div>
     <button class="btn" data-act="title">返回</button></div>`;
   showOv();
 }

@@ -9,7 +9,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1c1712">
-<title>三国生存 · 原型</title>
+<title>三国生存</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<meta name="apple-mobile-web-app-title" content="三国生存">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#1c1712;font-family:"Songti SC","Noto Serif CJK SC","Source Han Serif SC","STSong","SimSun",serif;color:#2a2118;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
   canvas{display:block;touch-action:none}
@@ -67,7 +70,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.61';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '0.62';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -3428,6 +3431,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '0.62', d: '2026-12-07', zh: ['新 App 图标：关羽被围；网页加到主屏幕时也会用这个图标'], en: ['New app icon: Guan Yu surrounded; also used when adding the web game to your Home Screen'] },
   { v: '0.61', d: '2026-12-07', zh: ['「意见反馈」移到「系统」页里'], en: ['Feedback moved into the System page'] },
   { v: '0.60', d: '2026-12-07', zh: ['新增入口页：先选登录、注册或游客进入，之后才进入主页', '新增「系统」页：账号、退出登录、声音、语言、隐私政策和删除账号都放在这里；主页更简洁'], en: ['New start page: choose Log in, Sign up or Play as Guest before reaching the main menu', 'New System page with account, log out, sound, language, privacy policy and delete account; the main menu is simpler'] },
   { v: '0.59', d: '2026-12-07', zh: ['新增「意见反馈」：玩家可以提交问题、建议或其他意见，会自动附上版本和设备', '管理员可在「反馈管理」里查看全部反馈，按状态和类型筛选，标为未处理、处理中或已解决'], en: ['New Feedback page: players can send bug reports, suggestions or other comments, with the game version and device attached automatically', 'Admins can review all feedback under Feedback Admin, filter by status and type, and mark items New, In Progress or Resolved'] },

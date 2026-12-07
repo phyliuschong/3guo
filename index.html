@@ -67,7 +67,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.39';
+const GAME_VERSION = '0.40';
 let pendingUpdate = null;
 const SPEED = Math.max(0.1, Math.min(20, parseFloat(qs.get('speed')) || 1));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -2657,7 +2657,9 @@ function showTitle() {
     <div class="small">手指按住屏幕任意处拖动即可移动，攻击全自动。<br>士气满后点右下角释放绝技。电脑上可用 WASD 和空格。<br>支持蓝牙手柄：摇杆移动，A 键绝技，Start 暂停。<br>出征 ${save.runs} 次 · 胜 ${save.wins} 次</div></div>`;
   showOv();
 }
-let selHero = 'guan', selStage = 'shu1', selMsg = '', selLine = 'shu';
+let selHero = 'guan', selStage = 'shu1', selMsg = '', selLine = 'shu', selOpenCh = new Set();
+function lineStages(ln) { return Object.values(STAGES).filter(x => x.line === ln).sort((a, b) => a.no - b.no); }
+function lineFrontier(ln) { const a = lineStages(ln); return a.find(x => !save.cleared[x.id]) || a[a.length - 1]; }
 function heroOpen(h) { return !h.locked || save.unlocked[h.id] || (h.openWith && save.cleared[h.openWith]); }
 // 主线需要副线进度：副线（蜀魏吴群雄任一条）最远通关到第 (难度-2) 关
 const mainReq = st => st.line === 'main' ? Math.max(0, (st.lv || 10) - 2) : 0;
@@ -2675,17 +2677,36 @@ function showSelect() {
     if (!stageOpen(st)) return lock(i + 1, name, '未开放', lockWhy(st) + dropText(st));
     return `<button class="card ${selStage === st.id ? 'sel' : ''}" data-act="stage" data-id="${st.id}"><span class="icon">${st.no}</span><span><span class="ct">${st.name}</span><span class="tag">${st.year}　难度 ${st.lv}${save.cleared[st.id] ? '　已通关' : ''}</span><div class="cd">${st.goal}</div>${dropText(st)}</span></button>`; };
   const ltabs = [['main', '主线'], ...Object.entries(FACTIONS).map(([k, f]) => [k, f.name])].map(([k, n]) => `<button class="btn ${selLine === k ? '' : 'alt'}" style="margin:0;padding:7px 4px;font-size:15px" data-act="line" data-id="${k}">${n}</button>`).join('');
+  const fresh = ov.dataset.sel !== '1' && !selMsg;
+  if (fresh) { const fr = lineFrontier(selLine); if (fr && stageOpen(fr)) selStage = fr.id; }
+  const CN = '一二三四五六七八九十';
+  const sCard = (st, latest) => { const tag = st.line === 'main' ? '' : ({ normal: '', elite: '　精英', final: '　大战' }[st.type] || '');
+    const badge = latest ? '<span style="display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;background:#b3261e;color:#fff;font-size:12px;vertical-align:middle">最新</span>' : '';
+    if (!stageOpen(st)) return `<div class="card" style="opacity:.6;cursor:default"><span class="icon">${st.no}</span><span><span class="ct">${st.name}</span>${badge}<span class="tag">未开放${tag}</span><div class="cd">${lockWhy(st)}${dropText(st)}</div></span></div>`;
+    return `<button class="card ${selStage === st.id ? 'sel' : ''}" data-act="stage" data-id="${st.id}"><span class="icon">${st.no}</span><span><span class="ct">${st.name}</span>${badge}<span class="tag">${st.line === 'main' ? st.year : (st.len / 60) + ' 分钟'}${tag}　难度 ${st.lv}${save.cleared[st.id] ? '　已通关' : ''}</span><div class="cd">${st.goal}</div>${dropText(st)}</span></button>`; };
+  const note = t => `<div class="small" style="margin:6px 0;text-align:left;color:#8a7a5a">${t}</div>`;
   let lbody;
-  if (selLine === 'main') lbody = `<div class="small" style="margin:2px 0 6px">三国各大战役，主要掉落套装。每场要求副线（蜀魏吴群雄任一条）打到「难度 − 2」关。</div>` + MAINLINE.map(scard).join('');
-  else { const f = FACTIONS[selLine], lineSt = Object.values(STAGES).filter(x => x.line === selLine);
-    lbody = `<div class="small" style="margin:2px 0 6px">${f.name}线 100 关，起始武将：${f.start}。每章第 10 关解锁一名武将。</div>` +
-    f.ch.map(([n, hero], i) => { const chSt = lineSt.filter(x => x.no > i * 10 && x.no <= i * 10 + 10);
-      if (!chSt.length) return lock(i + 1, `第${'一二三四五六七八九十'[i]}章 ${n}`, `第 ${i * 10 + 1}–${i * 10 + 10} 关　制作中`, `章末解锁：${hero}`);
-      const done = chSt.filter(x => save.cleared[x.id]).length;
-      return `<div class="ct" style="margin:8px 0 4px">第${'一二三四五六七八九十'[i]}章 ${n}　<span class="tag">${done}/10　章末解锁：${hero}</span></div>` + chSt.map(st => {
-        const tag = { normal: '', elite: '　精英', final: '　大战' }[st.type] || '';
-        if (!stageOpen(st)) return lock(st.no, st.name, '未开放' + tag, lockWhy(st) + dropText(st));
-        return `<button class="card ${selStage === st.id ? 'sel' : ''}" data-act="stage" data-id="${st.id}"><span class="icon">${st.no}</span><span><span class="ct">${st.name}</span><span class="tag">${(st.len / 60)} 分钟${tag}　难度 ${st.lv}${save.cleared[st.id] ? '　已通关' : ''}</span><div class="cd">${st.goal}</div>${dropText(st)}</span></button>`; }).join(''); }).join(''); }
+  if (selLine === 'main') {
+    const all = lineStages('main'), fr = lineFrontier('main'), fi = all.indexOf(fr), allDone = all.every(x => save.cleared[x.id]);
+    const later = MAINLINE.length - (fi + 1);
+    lbody = `<div class="small" style="margin:2px 0 6px">三国各大战役，主要掉落套装。每场要求副线（蜀魏吴群雄任一条）打到「难度 − 2」关。最新一场排在最前，往下是已通关的战役。</div>`
+      + (later > 0 ? note(`之后还有 ${later} 场战役${allDone ? '（制作中）' : '，通关上一场后依次开放'}：${MAINLINE.slice(fi + 1, fi + 4).join('、')}${later > 3 ? '…' : ''}`) : '')
+      + sCard(fr, !allDone) + all.slice(0, fi).reverse().map(x => sCard(x)).join('');
+  } else {
+    const f = FACTIONS[selLine], all = lineStages(selLine), fr = lineFrontier(selLine), allDone = all.every(x => save.cleared[x.id]);
+    const ci = Math.ceil(fr.no / 10) - 1;
+    const head = (i, done, open, click) => `<${click ? 'button' : 'div'} class="ct" ${click ? `data-act="chap" data-id="${selLine}${i}"` : ''} style="box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;width:100%;margin:10px 0 4px;padding:6px 8px;border:2px solid #2a2118;border-radius:8px;background:${i === ci ? '#f6e0c8' : '#efe6cf'};font:inherit;font-weight:700;color:#2a2118;text-align:left"><span>第${CN[i]}章 ${f.ch[i][0]}</span><span class="tag" style="margin:0">${done}/10　章末解锁：${f.ch[i][1]}${click ? (open ? '　▲' : '　▼') : ''}</span></${click ? 'button' : 'div'}>`;
+    lbody = `<div class="small" style="margin:2px 0 6px">${f.name}线 100 关，起始武将：${f.start}。最新一关排在最前，之前的章节点章名展开。</div>`;
+    const laterCh = f.ch.slice(ci + 1).map(([n], k) => `第${CN[ci + 1 + k]}章 ${n}`);
+    if (laterCh.length) lbody += note(`后续章节：${laterCh.slice(0, 3).join('、')}${laterCh.length > 3 ? '…' : ''}${all.some(x => Math.ceil(x.no / 10) - 1 > ci) ? '' : '（制作中）'}`);
+    for (let i = ci; i >= 0; i--) {
+      const chSt = all.filter(x => x.no > i * 10 && x.no <= i * 10 + 10), done = chSt.filter(x => save.cleared[x.id]).length;
+      if (i === ci) {
+        const fi = chSt.indexOf(fr), rest = chSt.length - fi - 1;
+        lbody += head(i, done, true, false) + (rest > 0 && !allDone ? note(`本章还有 ${rest} 关：${chSt.slice(fi + 1).map(x => x.name).join('、')}`) : '') + sCard(fr, !allDone) + chSt.slice(0, fi).reverse().map(x => sCard(x)).join('');
+      } else { const open = selOpenCh.has(selLine + i); lbody += head(i, done, open, true) + (open ? chSt.slice().reverse().map(x => sCard(x)).join('') : ''); }
+    }
+  }
   if (!heroOpen(HEROES[selHero])) selHero = 'guan';
   if (!stageOpen(STAGES[selStage])) selStage = 'shu1';
   const keep = ov.dataset.sel === '1' ? { p: (ov.querySelector('.panel') || {}).scrollTop || 0, l: (document.getElementById('stageList') || {}).scrollTop || 0, line: ov.dataset.line } : null;
@@ -2705,7 +2726,7 @@ function showSelect() {
   const pn = ov.querySelector('.panel'), sl = document.getElementById('stageList');
   if (keep && keep.line === selLine) pn.scrollTop = keep.p;
   else if (keep) pn.scrollTop = Math.max(0, sl.offsetTop - 120);
-  else { const cur = sl.querySelector('.card.sel'); if (cur) pn.scrollTop = Math.max(0, cur.offsetTop - pn.clientHeight / 2); }
+  else pn.scrollTop = Math.max(0, sl.offsetTop - 110);
 }
 let campTab = 'talent', campHero = 'guan', enhMsg = '';
 function techRank(h, id) { return save.heroes[h].tech[id] || 0; }
@@ -2789,7 +2810,7 @@ function showCamp() {
 ov.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   const act = b.dataset.act;
-  if (!['hero', 'stage', 'line'].includes(act)) ov.dataset.sel = '';
+  if (!['hero', 'stage', 'line', 'chap'].includes(act)) ov.dataset.sel = '';
   if (save.salvNote && (act === 'select' || act === 'camp')) { save.salvNote = 0; store(); }
   if (act === 'select') showSelect();
   else if (act === 'camp') showCamp();
@@ -2798,7 +2819,8 @@ ov.addEventListener('click', e => {
   else if (act === 'start') { const c = STAGES[selStage].cost; if (trySpendStamina(c)) newRun(selHero, selStage); else { selMsg = staminaShort(c); showSelect(); } }
   else if (act === 'again') { const h = G ? G.hero.id : selHero, st = G ? G.stage.id : selStage, c = STAGES[st].cost; if (trySpendStamina(c)) newRun(h, st); else { selHero = h; selStage = st; selMsg = staminaShort(c); showSelect(); } }
   else if (act === 'stage') { selStage = b.dataset.id; showSelect(); }
-  else if (act === 'line') { selLine = b.dataset.id; showSelect(); }
+  else if (act === 'line') { selLine = b.dataset.id; const fr = lineFrontier(selLine); if (fr && stageOpen(fr)) selStage = fr.id; showSelect(); }
+  else if (act === 'chap') { const k = b.dataset.id; if (selOpenCh.has(k)) selOpenCh.delete(k); else selOpenCh.add(k); showSelect(); }
   else if (act === 'mute') { setMute(!save.mute); showTitle(); }
   else if (act === 'auth') { authTab = 'login'; showAuth(); }
   else if (act === 'atab') { authTab = b.dataset.id; showAuth(); }

@@ -67,7 +67,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.42';
+const GAME_VERSION = '0.43';
 let pendingUpdate = null;
 const SPEED = Math.max(0.1, Math.min(20, parseFloat(qs.get('speed')) || 1));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1415,6 +1415,18 @@ const ICON_DRAW = (() => {
     quanxiang: g => { ln(g, [18, 58, 18, 6], WD, 4); poly(g, [20, 8, 52, 12, 52, 34, 20, 30], '#ffffff', S, 2); },
     kongcheng: g => { poly(g, [8, 56, 8, 26, 56, 26, 56, 56], '#9a8a70', S, 2); for (let x = 8; x < 56; x += 10) { g.fillStyle = '#9a8a70'; g.fillRect(x, 20, 6, 6); g.strokeRect(x, 20, 6, 6); } g.beginPath(); g.moveTo(24, 56); g.lineTo(24, 42); g.arc(32, 42, 8, Math.PI, 0); g.lineTo(40, 56); g.fillStyle = S; g.fill(); },
     heal: g => { g.beginPath(); g.arc(32, 34, 20, 0, Math.PI); g.closePath(); g.fillStyle = '#8a5a2b'; g.fill(); g.strokeStyle = S; g.lineWidth = 2; g.stroke(); g.beginPath(); g.arc(32, 34, 18, Math.PI, 0); g.fillStyle = '#fbf4e3'; g.fill(); g.stroke(); ln(g, [40, 4, 30, 26], WD, 2); ln(g, [46, 6, 34, 26], WD, 2); },
+    u_guan: g => { for (const y of [22, 32, 42]) ln(g, [4, y, 18, y], R, 2.5); g.beginPath(); g.moveTo(22, 56); g.lineTo(26, 32); g.quadraticCurveTo(30, 14, 46, 14); g.lineTo(56, 28); g.lineTo(50, 32); g.lineTo(42, 26); g.lineTo(40, 56); g.closePath(); g.fillStyle = '#b3261e'; g.fill(); g.strokeStyle = S; g.lineWidth = 2; g.stroke(); circ(g, 46, 21, 2, S); ln(g, [28, 32, 32, 14, 26, 28], S, 3); },
+    u_zhuge: g => { for (const [y, r] of [[18, 14], [32, 18], [46, 12]]) { g.beginPath(); g.moveTo(6, y); g.lineTo(40, y); g.arc(40, y - r / 2, r / 2, Math.PI / 2, -Math.PI * 0.9, true); g.strokeStyle = '#2b5d8a'; g.lineWidth = 3.5; g.lineCap = 'round'; g.stroke(); } },
+    u_lvbu: g => { circ(g, 46, 32, 14, '#fbf4e3', R, 3); circ(g, 46, 32, 6, R); ln(g, [4, 32, 52, 32], WD, 4); poly(g, [50, 26, 60, 32, 50, 38], M, S, 1.4); poly(g, [4, 26, 12, 32, 4, 38], '#efe6d2', S, 1.2); },
+    u_zhangfei: g => { circ(g, 18, 32, 9, '#2a2118'); poly(g, [20, 26, 28, 32, 20, 38], R); for (const r of [12, 20, 28]) { g.beginPath(); g.arc(22, 32, r + 4, -0.6, 0.6); g.strokeStyle = R; g.lineWidth = 3; g.stroke(); } ln(g, [36, 54, 44, 48], WD, 4); ln(g, [50, 46, 60, 54], WD, 4); },
+    u_liubei: g => { for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * Math.PI * 2 / 5; g.beginPath(); g.ellipse(32 + Math.cos(a) * 12, 32 + Math.sin(a) * 12, 10, 7, a, 0, 7); g.fillStyle = '#f4a6b8'; g.fill(); g.strokeStyle = '#b3506a'; g.lineWidth = 1.4; g.stroke(); } circ(g, 32, 32, 6, W, '#b3506a', 1.4); },
+    u_zhaoyun: g => { ln(g, [8, 56, 50, 14], '#e8e8e8', 4); ln(g, [8, 56, 50, 14], S, 1); poly(g, [48, 16, 58, 6, 52, 20], '#d8dde6', S, 1.4); for (let i = 0; i < 3; i++) ln(g, [14 + i * 10, 18, 22 + i * 10, 26, 14 + i * 10, 34], R, 3); },
+    u_xushu: g => { const o = []; for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + i * Math.PI / 4; o.push(32 + Math.cos(a) * 24, 32 + Math.sin(a) * 24); } poly(g, o, '#f0d060', S, 2.4); const o2 = []; for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + i * Math.PI / 4; o2.push(32 + Math.cos(a) * 13, 32 + Math.sin(a) * 13); } poly(g, o2, '#fbf4e3', S, 1.6); for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + i * Math.PI / 4; ln(g, [32 + Math.cos(a) * 13, 32 + Math.sin(a) * 13, 32 + Math.cos(a) * 24, 32 + Math.sin(a) * 24], S, 1.4); } circ(g, 32, 32, 4, R); },
+    u_caocao: g => { g.fillStyle = '#e8c860'; g.fillRect(14, 30, 36, 24); g.strokeStyle = S; g.lineWidth = 2; g.strokeRect(14, 30, 36, 24); g.beginPath(); g.moveTo(22, 30); g.quadraticCurveTo(20, 14, 32, 12); g.quadraticCurveTo(44, 14, 42, 30); g.fillStyle = '#e8c860'; g.fill(); g.stroke(); circ(g, 32, 20, 4, R); g.strokeStyle = R; g.strokeRect(20, 36, 24, 12); },
+    u_sunjian: g => { for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(14 + i * 13, 8); g.quadraticCurveTo(24 + i * 13, 30, 16 + i * 13, 56); g.strokeStyle = '#d07a1c'; g.lineWidth = 6; g.lineCap = 'round'; g.stroke(); g.strokeStyle = S; g.lineWidth = 1.2; g.stroke(); } },
+    u_xiahoudun: g => { g.beginPath(); g.moveTo(8, 32); g.quadraticCurveTo(32, 12, 56, 32); g.quadraticCurveTo(32, 52, 8, 32); g.fillStyle = '#fbf4e3'; g.fill(); g.strokeStyle = S; g.lineWidth = 2; g.stroke(); circ(g, 32, 32, 8, R, S, 1.4); ln(g, [32, 32, 60, 6], WD, 3); poly(g, [56, 12, 62, 4, 58, 2, 52, 8], '#efe6d2', S, 1); ln(g, [20, 12, 28, 18], S, 2); },
+    u_huanggai: g => { for (const [x, s2] of [[18, 0.8], [32, 1.1], [46, 0.8]]) { g.beginPath(); g.moveTo(x - 9 * s2, 54); g.bezierCurveTo(x - 12 * s2, 36, x, 34, x, 14 + (1.1 - s2) * 30); g.bezierCurveTo(x + 4, 30, x + 12 * s2, 36, x + 9 * s2, 54); g.closePath(); g.fillStyle = '#f08a1c'; g.fill(); g.strokeStyle = '#a0400c'; g.lineWidth = 1.4; g.stroke(); } circ(g, 32, 46, 5, '#ffd34d'); },
+    u_gaoshun: g => { for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; ln(g, [32 + Math.cos(a) * 20, 32 + Math.sin(a) * 20, 32 + Math.cos(a) * 29, 32 + Math.sin(a) * 29], R, 3); } poly(g, [20, 16, 44, 16, 44, 36, 32, 48, 20, 36], '#5a5f69', S, 2.2); ln(g, [32, 18, 32, 46], W, 2.5); ln(g, [22, 28, 42, 28], W, 2.5); },
     coin: g => { circ(g, 32, 32, 20, '#e8b830', S, 2.4); g.strokeStyle = S; g.lineWidth = 2; g.strokeRect(26, 26, 12, 12); },
   };
 })();
@@ -2593,7 +2605,7 @@ function drawHud() {
   ctx.fillStyle = p.morale >= G.moraleNeed ? '#e0a020' : '#c0841a'; ctx.fillRect(W / 2 - mw / 2, my, mw * Math.min(1, p.morale / G.moraleNeed), 8);
   ctx.fillStyle = '#2a2118'; ctx.font = `12px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('士气', W / 2, my - 6);
   skillBtn.classList.toggle('ready', p.morale >= G.moraleNeed);
-  { const pct = Math.min(100, Math.floor(p.morale / G.moraleNeed * 100)), txt = pct >= 100 ? G.hero.skill : `${G.hero.skill}\n士气 ${pct}%`; if (skillBtn.dataset.t !== txt) { skillBtn.dataset.t = txt; skillBtn.innerHTML = pct >= 100 ? G.hero.skill : `<div>${G.hero.skill}<div style="font-size:12px;margin-top:2px">士气 ${pct}%</div></div>`; } }
+  { const pct = Math.min(100, Math.floor(p.morale / G.moraleNeed * 100)), txt = pct >= 100 ? G.hero.skill : `${G.hero.skill}\n士气 ${pct}%`; if (skillBtn.dataset.t !== txt) { skillBtn.dataset.t = txt; skillBtn.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center">${iconImg('u_' + G.hero.id, false, pct >= 100 ? 44 : 36)}<div style="font-size:11px;margin-top:1px;line-height:1.1">${G.hero.skill}</div>${pct >= 100 ? '' : `<div style="font-size:11px">士气 ${pct}%</div>`}</div>`; } }
   // Boss 血条
   if (G.boss && !G.boss.dead) {
     const bw = Math.min(360, W - 40), by = top + 128;
@@ -2870,7 +2882,7 @@ function sideBest() { let b = 0; for (const k in save.cleared) { const t = STAGE
 function stageOpen(st) { return save.cleared[st.id] || ((!st.need || save.cleared[st.need]) && sideBest() >= mainReq(st)); }
 function lockWhy(st) { return st.need && !save.cleared[st.need] ? `先通关「${STAGES[st.need].name}」` : `副线（蜀魏吴群雄任一条）先打到第 ${mainReq(st)} 关，目前 ${sideBest()} 关`; }
 function showSelect() {
-  const card = h => heroOpen(h) ? `<button class="card ${selHero === h.id ? 'sel' : ''}" data-act="hero" data-id="${h.id}"><span class="icon" style="background:${h.color};color:#fff">${h.ch}</span><span><span class="ct">${h.name}</span><span class="tag">${WEAPONS[h.weapon].name}　熟练 Lv ${save.heroes[h.id].lvl}</span>
+  const card = h => heroOpen(h) ? `<button class="card ${selHero === h.id ? 'sel' : ''}" data-act="hero" data-id="${h.id}">${avatarHtml(h.id, 46, h.color, false, h.ch)}<span><span class="ct">${h.name}</span><span class="tag" style="display:inline-flex;align-items:center;gap:3px">${iconImg(h.weapon, false, 18)}${iconImg('u_' + h.id, false, 18)}${WEAPONS[h.weapon].name}　熟练 Lv ${save.heroes[h.id].lvl}</span>
     <div class="cd">${(() => { const P = playerAttrs(h.id); return `攻击 ${P.atk}　生命 ${P.hp}　防御 ${P.def}　暴击 ${P.crit}%${attrFree(h.id) > 0 ? `　<b style="color:#b3261e">有 ${attrFree(h.id)} 属性点未分配</b>` : ''}`; })()}<br>${h.passive}<br><span style="color:#8f1d14">${skillPowText(h.id, playerAttrs(h.id).atk)}</span><br>${atkDesc(WEAPONS[h.weapon].desc(1), playerAttrs(h.id).atk)}<br>绝技「${h.skill}」：${h.skillDesc}</div></span></button>`
     : `<div class="card" style="opacity:.55"><span class="icon">？</span><span><span class="ct">${h.name}</span><span class="tag">未解锁</span><div class="cd">${h.unlockText || ''}</div></span></div>`;
   const byNo = {}; for (const st of Object.values(STAGES)) if (st.line === 'main') byNo[st.no] = st;
@@ -2913,8 +2925,8 @@ function showSelect() {
   if (!heroOpen(HEROES[selHero])) selHero = 'guan';
   if (!stageOpen(STAGES[selStage])) selStage = 'shu1';
   const keep = ov.dataset.sel === '1' ? { p: (ov.querySelector('.panel') || {}).scrollTop || 0, l: (document.getElementById('stageList') || {}).scrollTop || 0, line: ov.dataset.line } : null;
-  const chips = Object.values(HEROES).map(h => heroOpen(h) ? `<button class="btn ${selHero === h.id ? '' : 'alt'}" style="margin:0;padding:6px 2px;font-size:15px" data-act="hero" data-id="${h.id}">${h.name}</button>`
-    : `<button class="btn alt" style="margin:0;padding:6px 2px;font-size:15px;opacity:.4" disabled>？？</button>`).join('');
+  const chips = Object.values(HEROES).map(h => heroOpen(h) ? `<button class="btn ${selHero === h.id ? '' : 'alt'}" style="margin:0;padding:4px 2px;font-size:${LANG === 'en' ? 12 : 14}px;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0" data-act="hero" data-id="${h.id}">${avatarHtml(h.id, 40, '#fbf4e3', false, h.ch)}${h.name}</button>`
+    : `<button class="btn alt" style="margin:0;padding:4px 2px;font-size:14px;opacity:.4;display:flex;flex-direction:column;align-items:center;gap:2px" disabled>${avatarHtml(h.id, 40, '#fbf4e3', true, h.ch)}？？</button>`).join('');
   ov.innerHTML = `<div class="panel"><h2>选择武将</h2><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${chips}</div>${card(HEROES[selHero])}
     <h2 style="margin-top:14px">选择关卡</h2><div class="row" style="margin-bottom:8px">${ltabs}</div><div id="stageList">${lbody}</div>
     ${(() => { const P = playerAttrs(selHero), L = STAGES[selStage].lv || 10, E = enemyAttrs(L);
@@ -2950,7 +2962,7 @@ function showCamp() {
       <div class="small" style="text-align:left;margin:0 0 6px">伤害数字按 ${hd0.name} 现在的攻击 ${atk} 计算。局内升级时三选一获得招式；每局最多 ${MAXSLOT} 件兵器、${MAXSLOT} 个兵法。</div>`;
     body += `<h2 style="margin:12px 0 4px;font-size:19px">${hd0.name}专属</h2>`;
     body += wcard(hd0.weapon, '<span class="tag">开局自带</span>');
-    body += `<div class="card" style="cursor:default;margin:6px 0;align-items:flex-start"><span class="icon" style="width:38px;height:38px;font-size:15px;background:${hd0.color};color:#fff">绝</span><span style="flex:1"><span class="ct" style="font-size:16px">绝技「${hd0.skill}」</span><span class="tag">士气满时释放</span><div class="cd">${hd0.skillDesc}<br><span style="color:#8f1d14">${skillPowText(campHero, atk)}</span></div></span></div>`;
+    body += `<div class="card" style="cursor:default;margin:6px 0;align-items:flex-start"><span class="icon" style="width:38px;height:38px;border:0;background:none">${iconImg('u_' + campHero, false, 38)}</span><span style="flex:1"><span class="ct" style="font-size:16px">绝技「${hd0.skill}」</span><span class="tag">士气满时释放</span><div class="cd">${hd0.skillDesc}<br><span style="color:#8f1d14">${skillPowText(campHero, atk)}</span></div></span></div>`;
     body += `<h2 style="margin:14px 0 4px;font-size:19px">通用兵器</h2>` + Object.keys(WEAPONS).filter(id => !WEAPONS[id].hero).map(id => wcard(id)).join('');
     body += `<h2 style="margin:14px 0 4px;font-size:19px">兵法</h2>` + Object.entries(PASSIVES).map(([id, d]) => { const mx = d.max || MAXLV;
       return `<div class="card" style="cursor:default;margin:6px 0;align-items:flex-start"><span class="icon" style="width:38px;height:38px;border:0;background:none">${iconImg(id, false, 38)}</span><span style="flex:1"><span class="ct" style="font-size:16px">${d.name}</span><span class="tag">最高 ${mx} 级</span><div class="cd">每级：${d.desc}</div>${evoBox(PEVO[id], `满 ${mx} 级 + 1 将星`, id)}</span></div>`; }).join('');

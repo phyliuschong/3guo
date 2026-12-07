@@ -70,8 +70,8 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.70';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
-const RELEASE_VERSION = '';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
+const GAME_VERSION = '0.71';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
 let pendingUpdate = null;
@@ -3482,6 +3482,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '0.71', d: '2026-12-07', zh: ['发布正式版 0.9（公测）：写好玩家版本说明；老玩家升级后第一次打开会看到版本说明'], en: ['Released 0.9 (open beta) with player release notes; returning players see them on first open'] },
   { v: '0.70', d: '2026-12-07', zh: ['测试版管理员登录页、登录/注册页、找回密码页也加上关羽图标和标题横幅'], en: ['The test-build admin gate, log in / sign up and password pages now show the Guan Yu icon and title banner'] },
   { v: '0.69', d: '2026-12-07', zh: ['修正：在反馈、回复、登录等输入框里打不出空格（空格被当成绝技键）'], en: ['Fixed: spaces could not be typed in feedback, reply, login and other text boxes (Space was taken as the ultimate key)'] },
   { v: '0.68', d: '2026-12-07', zh: ['首页和登录页的标题横幅左边加上关羽被围的图标'], en: ['The title banner on the home and start pages now shows the Guan Yu icon on its left'] },
@@ -3529,7 +3530,28 @@ const CHANGELOG = [
 ];
 const NEWS_KEY = 'sgss_seen_ver', REL_KEY = 'sgss_seen_rel';
 // 玩家看的「版本说明」：每个正式版一项，把多次开发更新合并成玩家看得懂的改动（最新在前）
-const RELEASES = [];
+const RELEASES = [
+  { v: '0.9', d: '2026-12-07', zh: [
+    '游戏正式命名为「三国万人敌」，换上新图标和标题横幅',
+    '魏、吴、群雄三条线开放到第三章（各 30 关），新武将许褚、太史慈、陈宫，新敌将和新宝物',
+    '蜀线暂时开放前 30 关，后面的关卡还在打磨，之后再开放',
+    '主线战役更容易开放：副线打到「难度 − 5」关即可',
+    '新的开始页：可选登录、注册或游客进入；登录后首页就是营帐，出征和系统一键可达',
+    '新增「系统」页：账号、声音、语言、意见反馈、隐私政策和删除账号都在这里',
+    '新增「意见反馈」：遇到问题或有建议可以直接告诉我们，登录玩家还能在「我的反馈」看到回复',
+    '有新版本时会主动提示并自动更新，打仗中不会被打断',
+    '修正多处小问题，例如输入框里打不出空格'],
+  en: [
+    'The game is now called 3 Kingdoms Unlimited, with a new icon and title banner',
+    'Wei, Wu and Warlords lines now go up to Chapter 3 (30 stages each), with new heroes Xu Chu, Taishi Ci and Chen Gong, plus new enemy officers and treasures',
+    'The Shu line is open up to stage 30 for now; later stages are being polished and will return',
+    'Main campaign battles unlock sooner: a side line only needs to reach stage “difficulty − 5”',
+    'New start page: log in, sign up or play as a guest; after that, the Camp is your home page with Battle and System one tap away',
+    'New System page with account, sound, language, feedback, privacy policy and delete account',
+    'New Feedback: send us bugs or ideas; logged-in players can read our replies under My Feedback',
+    'New versions are detected and installed automatically, without interrupting a battle',
+    'Various fixes, such as spaces not typing in text boxes'] },
+];
 function showRelNotes(onlyNew) {
   try { localStorage.setItem(REL_KEY, RELEASE_VERSION); } catch (e) {}
   ov.dataset.screen = 'news';
@@ -3542,7 +3564,7 @@ function showRelNotes(onlyNew) {
 function relDue() {
   if (!RELEASE_VERSION || !RELEASES.length) return false;
   let seen = null; try { seen = localStorage.getItem(REL_KEY); } catch (e) { return false; }
-  if (seen === null) { try { localStorage.setItem(REL_KEY, RELEASE_VERSION); } catch (e) {} return false; }
+  if (seen === null) { let old = null; try { old = localStorage.getItem(NEWS_KEY); } catch (e) {} if (old !== null) return true; try { localStorage.setItem(REL_KEY, RELEASE_VERSION); } catch (e) {} return false; }
   return seen !== RELEASE_VERSION;
 }
 function newsHtml(list) {

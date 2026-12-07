@@ -70,7 +70,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.68';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '0.69';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -1930,12 +1930,15 @@ cv.addEventListener('pointermove', e => {
 });
 function endPointer(e) { if (e.pointerId === input.id) { input.id = null; input.jx = input.jy = 0; } }
 cv.addEventListener('pointerup', endPointer); cv.addEventListener('pointercancel', endPointer);
+// 在输入框里打字时不当成游戏按键（否则空格会被拦截，WASD 会让人物乱走）
+const typingIn = e => { const t = e.target; return !!(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))); };
 addEventListener('keydown', e => {
+  if (typingIn(e)) return;
   input.keys[e.code] = true;
   if (e.code === 'Space') { castSkill(); e.preventDefault(); }
   if (e.code === 'Escape' && G && G.state === 'play') togglePause();
 });
-addEventListener('keyup', e => { input.keys[e.code] = false; });
+addEventListener('keyup', e => { if (typingIn(e)) return; input.keys[e.code] = false; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G && G.state === 'play' && !G.paused) togglePause(); });
 skillBtn.addEventListener('click', () => castSkill());
 pauseBtn.addEventListener('click', () => togglePause());
@@ -3479,6 +3482,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '0.69', d: '2026-12-07', zh: ['修正：在反馈、回复、登录等输入框里打不出空格（空格被当成绝技键）'], en: ['Fixed: spaces could not be typed in feedback, reply, login and other text boxes (Space was taken as the ultimate key)'] },
   { v: '0.68', d: '2026-12-07', zh: ['首页和登录页的标题横幅左边加上关羽被围的图标'], en: ['The title banner on the home and start pages now shows the Guan Yu icon on its left'] },
   { v: '0.67', d: '2026-12-07', zh: ['登录后的首页改为营帐：上方是出征、系统（和管理员）入口，下面直接是天赋、武将、装备、名将、招式', '新增管理员专属页：开发日志、模拟器、反馈管理都放在这里', '版本说明和操作说明移到「系统」页'], en: ['After logging in, the home page is now the Camp: Battle, System (and Admin) at the top, with Talents, Heroes, Gear, Generals and Moves below', 'New admin-only page holding the Dev Log, Simulator and Feedback Admin', 'Release notes and controls help moved to the System page'] },
   { v: '0.66', d: '2026-12-07', zh: ['新版本检查更主动：停在菜单时每 60 秒检查一次，发现新版本会在顶部提示并自动更新；打仗时等本局结束再更新'], en: ['More active update checks: every 60 seconds on menus, with a banner before auto-updating; during a battle it waits until the run ends'] },

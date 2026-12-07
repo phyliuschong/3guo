@@ -67,7 +67,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.60';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '0.61';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -364,7 +364,7 @@ function showFeedback() {
     ${fbMsg ? `<div class="small" style="font-size:14px;color:${/失败|太|请先/.test(fbMsg) ? '#b3261e' : '#2f7d4a'}">${esc(fbMsg)}</div>` : ''}
     <button class="btn" data-act="fbsend">提交</button>
     ${AUTH.admin ? '<button class="btn alt" data-act="fbadmin">反馈管理（管理员）</button>' : ''}
-    <button class="btn alt" data-act="title">返回</button></div>`;
+    <button class="btn alt" data-act="sys">返回</button></div>`;
   showOv();
 }
 function fbKeep() { const t = ov.querySelector('#fbText'), c = ov.querySelector('#fbContact'); if (t) fbDraft = t.value; if (c) fbContact = c.value; }
@@ -3428,6 +3428,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '0.61', d: '2026-12-07', zh: ['「意见反馈」移到「系统」页里'], en: ['Feedback moved into the System page'] },
   { v: '0.60', d: '2026-12-07', zh: ['新增入口页：先选登录、注册或游客进入，之后才进入主页', '新增「系统」页：账号、退出登录、声音、语言、隐私政策和删除账号都放在这里；主页更简洁'], en: ['New start page: choose Log in, Sign up or Play as Guest before reaching the main menu', 'New System page with account, log out, sound, language, privacy policy and delete account; the main menu is simpler'] },
   { v: '0.59', d: '2026-12-07', zh: ['新增「意见反馈」：玩家可以提交问题、建议或其他意见，会自动附上版本和设备', '管理员可在「反馈管理」里查看全部反馈，按状态和类型筛选，标为未处理、处理中或已解决'], en: ['New Feedback page: players can send bug reports, suggestions or other comments, with the game version and device attached automatically', 'Admins can review all feedback under Feedback Admin, filter by status and type, and mark items New, In Progress or Resolved'] },
   { v: '0.58', d: '2026-12-07', zh: ['魏、吴、群雄第三章上线，各 10 关：宛城之变、神亭酣斗、长安之乱', '新武将：许褚（斩马刀、裸衣斗）、太史慈（短戟、神亭酣斗）、陈宫（伏兵、濮阳火计）', '新敌将贾诩、王朗、祖郎，新小兵山越兵；新宝物虎卫腰牌、神亭短戟、王允密诏', '正式版暂时只开放蜀线前 30 关'], en: ['Wei, Wu and Warlords Chapter 3 are live, 10 stages each: Wancheng Betrayal, Duel at Shenting, Chaos in Chang\'an', 'New heroes: Xu Chu (Horse-Cleaver, Bare-Chested Duel), Taishi Ci (Short Halberds, Fierce Duel), Chen Gong (Ambush, Puyang Fire Plot)', 'New enemy officers Jia Xu, Wang Lang and Zu Lang, a new Shanyue Warrior unit, and new treasures Tiger Guard Badge, Shenting Halberd and Wang Yun\'s Secret Edict', 'The release version opens only the first 30 Shu Line stages for now'] },
@@ -3685,6 +3686,7 @@ function showSys() {
     <div class="stat"><span>${AUTH.user ? `主公：<b translate="no">${esc(AUTH.nickname)}</b>` : '游客模式（进度只存在本机）'}</span></div>
     ${AUTH.user ? `<div class="small" style="margin:0" translate="no">${esc(AUTH.user.email || '')}</div>` : ''}
     ${AUTH.user ? `<button class="btn alt" data-act="logout">退出登录</button>` : `<button class="btn" data-act="auth">登录 / 注册</button>`}
+    <button class="btn alt" data-act="feedback">意见反馈${AUTH.admin ? '（含管理）' : ''}</button>
     <button class="btn alt" data-act="mute">声音：${save.mute ? '关' : '开'}</button>
     <div class="small" style="margin:8px 0 0">语言 / Language</div>
     <div class="row" translate="no" style="margin:6px 0 0;gap:6px">${LANGS.map(([k, n]) => `<button class="btn ${LANG === k ? '' : 'alt'}" style="margin:0;padding:6px 2px;font-size:14px" data-act="lang" data-id="${k}">${n}</button>`).join('')}</div>
@@ -3720,7 +3722,7 @@ function showTitle() {
     ${AUTH.admin ? '<button class="btn alt" data-act="sim">模拟器（管理员）</button>' : ''}
     ${RELEASES.length ? `<button class="btn alt" data-act="relnotes">版本说明</button>` : ''}
     ${AUTH.admin ? `<button class="btn alt" data-act="news">开发日志（管理员）</button>` : ''}
-    <div class="row" style="gap:6px"><button class="btn alt" style="margin:4px 0" data-act="feedback">意见反馈</button><button class="btn alt" style="margin:4px 0" data-act="sys">系统</button></div>
+    <button class="btn alt" data-act="sys">系统</button>
     <div class="stat" style="margin-top:10px"><span>${AUTH.user ? `主公：<b translate="no">${esc(AUTH.nickname)}</b>` : '游客模式（进度只存在本机）'}</span>
       ${AUTH.user ? '' : `<button class="btn" style="width:auto;margin:0;padding:4px 10px;font-size:14px" data-act="auth">登录 / 注册</button>`}</div>
     ${AUTH.status ? `<div class="small">${esc(AUTH.status)}</div>` : ''}

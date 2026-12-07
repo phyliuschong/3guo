@@ -70,7 +70,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.78';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '0.79';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -3559,6 +3559,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '0.79', d: '2026-12-08', zh: ['修复：英文版选关页「亲兵上阵」里的亲兵名字显示成中文'], en: ['Fix: guard names in the stage screen deployment row showed in Chinese in English mode'] },
   { v: '0.78', d: '2026-12-08', zh: ['选关页按所选难度显示进度：难度按钮移到关卡列表上方，最新一关、已通关和锁定说明都跟着难度走（修复选了难度仍卡在正常进度）', '亲兵上阵数改为亲兵上限 − 1', '亲兵页已得到的排在上面，未得到的灰底', '武将熟练度经验也按难度倍数加减'], en: ['Stage list follows the selected difficulty: the difficulty buttons sit above the list, and the latest stage, cleared marks and lock reasons follow it (fixes progress stuck on Normal)', 'Guards deployed = guard cap − 1', 'Guards tab: recruited guards first, unrecruited ones on grey', 'Hero proficiency XP also scales with the difficulty multiplier'] },
   { v: '0.77', d: '2026-12-07', zh: ['军功按难度倍数加减（熟练度经验不变）', '难度按钮不再显示倍数，改为文字说明'], en: ['Merit now scales with the difficulty multiplier (hero XP unchanged)', 'Difficulty buttons no longer show multipliers; a short description is shown instead'] },
   { v: '0.76', d: '2026-12-07', zh: ['难度选择：简单 / 正常 / 困难 / 梦魇 / 不可能，敌人攻击和生命 ×0.5 / 1 / 2 / 3 / 6', '简单、正常一开始就开放；同一关通关上一难度才开下一难度（正常→困难→梦魇→不可能）；要先以同难度（或更高）通关上一关才能打下一关', '掉落：简单最多良品，困难至少良品，梦魇至少精品，不可能必掉绝品（必定掉落）', '营帐「亲兵」页列出全部亲兵和头像，未获得的半透明显示，并写明在哪些关卡可以获得'], en: ['Difficulty modes: Easy / Normal / Hard / Nightmare / Impossible, enemy ATK and HP ×0.5 / 1 / 2 / 3 / 6', 'Easy and Normal are open from the start; clearing a stage on one mode unlocks the next mode for that stage; the next stage needs the previous one cleared on the same mode or higher', 'Drops: Easy at most Fine, Hard at least Fine, Nightmare at least Superior, Impossible always drops Epic', 'Camp Guards tab lists every guard with portrait; unrecruited ones are faded and show which stages they come from'] },
@@ -3922,7 +3923,7 @@ function deployHtml(hid) {
   if (!N) return h + `<div class="small" style="text-align:left;margin:0">${HEROES[hid].name}出征前不能带亲兵（上阵数 = 亲兵上限 − 1）。</div>`;
   if (!list.length) return h + '<div class="small" style="text-align:left;margin:0">名册里还没有亲兵。在关卡里击败精英敌将有几率招降，收下后会记入名册。</div>';
   return h + `<div style="display:flex;flex-wrap:wrap;gap:6px">${list.map(id => { const on = dep.indexOf(id) >= 0 && dep.indexOf(id) < N, F = FOLLOWERS[id];
-    return `<button class="btn ${on ? '' : 'alt'}" style="width:auto;margin:0;padding:4px 8px;font-size:14px;display:flex;align-items:center;gap:4px" data-act="deploy" data-id="${id}">${avatarHtml(id, 26, '#fbf4e3', false, F.ch)}<span translate="no">${F.name}</span><span style="color:#d4a017;font-size:11px">${'★'.repeat(save.guards[id])}</span></button>`; }).join('')}</div>`;
+    return `<button class="btn ${on ? '' : 'alt'}" style="width:auto;margin:0;padding:4px 8px;font-size:14px;display:flex;align-items:center;gap:4px" data-act="deploy" data-id="${id}">${avatarHtml(id, 26, '#fbf4e3', false, F.ch)}<span>${F.name}</span><span style="color:#d4a017;font-size:11px">${'★'.repeat(save.guards[id])}</span></button>`; }).join('')}</div>`;
 }
 function showSelect() {
   const card = h => heroOpen(h) ? `<button class="card ${selHero === h.id ? 'sel' : ''}" data-act="hero" data-id="${h.id}">${avatarHtml(h.id, 46, h.color, false, h.ch)}<span><span class="ct">${h.name}</span><span class="tag" style="display:inline-flex;align-items:center;gap:3px">${iconImg(h.weapon, false, 18)}${iconImg('u_' + h.id, false, 18)}${WEAPONS[h.weapon].name}　熟练 Lv ${save.heroes[h.id].lvl}</span>

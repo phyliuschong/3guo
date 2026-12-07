@@ -70,7 +70,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.69';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '0.70';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -3410,7 +3410,7 @@ function showAuth(msg, ok) {
   if (authTab === 'forgot' || authTab === 'newpass') return showRecover(msg, ok);
   const reg = authTab === 'reg';
   const tab = (k, n) => `<button class="btn ${authTab === k ? '' : 'alt'}" style="margin:0;padding:8px;font-size:16px" data-act="atab" data-id="${k}">${n}</button>`;
-  ov.innerHTML = `<div class="panel"><h2>${reg ? '注册账号' : '登录'}</h2>
+  ov.innerHTML = `<div class="panel">${bannerHtml()}<h2>${reg ? '注册账号' : '登录'}</h2>
     ${authReady() ? `<div class="row" style="margin-bottom:12px">${tab('login', '登录')}${tab('reg', '注册')}</div>
     <form id="authForm" autocomplete="on">
       <input class="inp" id="aEmail" type="email" placeholder="邮箱" autocomplete="email" required>
@@ -3441,7 +3441,7 @@ function showRecover(msg, ok) {
   G = null; pauseBtn.style.display = 'none'; skillBtn.style.display = 'none';
   const np = authTab === 'newpass';
   const note = msg ? `<div class="small" style="color:${ok ? '#2f7d4a' : '#b3261e'};font-size:14px">${esc(msg)}</div>` : '';
-  ov.innerHTML = np ? `<div class="panel"><h2>设置新密码</h2>
+  ov.innerHTML = np ? `<div class="panel">${bannerHtml()}<h2>设置新密码</h2>
     <div class="sub">邮箱验证通过，请输入新密码。</div>
     <form id="rForm" autocomplete="on">
       <input class="inp" id="rPass" type="password" placeholder="新密码（至少 6 位）" autocomplete="new-password" minlength="6" required>
@@ -3450,7 +3450,7 @@ function showRecover(msg, ok) {
       <button class="btn" type="submit" id="rSubmit">保存新密码并登录</button>
     </form>
     <button class="btn alt" data-act="rcancel">取消</button></div>`
-  : `<div class="panel"><h2>找回密码</h2>
+  : `<div class="panel">${bannerHtml()}<h2>找回密码</h2>
     <div class="sub">输入注册时用的邮箱，我们会发一封「重置密码」邮件。用这台手机打开邮件、点里面的链接，就会回到游戏设置新密码。</div>
     <form id="rForm" autocomplete="on">
       <input class="inp" id="rEmail" type="email" placeholder="邮箱" autocomplete="email" required>
@@ -3482,6 +3482,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '0.70', d: '2026-12-07', zh: ['测试版管理员登录页、登录/注册页、找回密码页也加上关羽图标和标题横幅'], en: ['The test-build admin gate, log in / sign up and password pages now show the Guan Yu icon and title banner'] },
   { v: '0.69', d: '2026-12-07', zh: ['修正：在反馈、回复、登录等输入框里打不出空格（空格被当成绝技键）'], en: ['Fixed: spaces could not be typed in feedback, reply, login and other text boxes (Space was taken as the ultimate key)'] },
   { v: '0.68', d: '2026-12-07', zh: ['首页和登录页的标题横幅左边加上关羽被围的图标'], en: ['The title banner on the home and start pages now shows the Guan Yu icon on its left'] },
   { v: '0.67', d: '2026-12-07', zh: ['登录后的首页改为营帐：上方是出征、系统（和管理员）入口，下面直接是天赋、武将、装备、名将、招式', '新增管理员专属页：开发日志、模拟器、反馈管理都放在这里', '版本说明和操作说明移到「系统」页'], en: ['After logging in, the home page is now the Camp: Battle, System (and Admin) at the top, with Talents, Heroes, Gear, Generals and Moves below', 'New admin-only page holding the Dev Log, Simulator and Feedback Admin', 'Release notes and controls help moved to the System page'] },
@@ -3769,8 +3770,8 @@ function showTitle() {
   if (pendingUpdate && pendingUpdate !== 'go') { const v = pendingUpdate; pendingUpdate = 'go'; updBanner(`发现新版本 v${v}，正在更新…`); location.replace(location.pathname + '?v=' + v); return; }
   G = null; pauseBtn.style.display = 'none'; skillBtn.style.display = 'none'; ov.dataset.screen = '';
   if (CHANNEL === 'beta' && !AUTH.admin) {
-    ov.innerHTML = `<div class="panel">${logoHtml()}<div class="sub"><b style="color:#b3261e">测试版</b> v${GAME_VERSION}</div>
-      <div class="sub">测试版只给管理员使用，存档和正式版分开。${AUTH.user ? '这个账号不是管理员。' : '请先登录管理员账号。'}</div>
+    ov.innerHTML = `<div class="panel">${bannerHtml()}<div class="sub"><b style="color:#b3261e">测试版</b> v${GAME_VERSION}</div>
+      <div class="sub">测试版只给管理员使用，存档和正式版分开。<br>${AUTH.user ? '这个账号不是管理员。' : '请先登录管理员账号。'}</div>
       ${AUTH.user ? `<button class="btn alt" data-act="logout">退出登录</button>` : `<button class="btn" data-act="auth">登录</button>`}
       <a class="btn alt" style="display:block;text-decoration:none;box-sizing:border-box" href="../">前往正式版</a>
       ${AUTH.status ? `<div class="small">${esc(AUTH.status)}</div>` : ''}</div>`;

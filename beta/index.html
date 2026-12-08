@@ -70,7 +70,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.86';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '0.87';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -2050,13 +2050,16 @@ function playerAttrs(id, mods) {
 // 敌伤难度曲线：前期减伤（v0.47 用户反馈前期太高）难度 1 ×0.6 逐级回升到难度 15 ×1；
 // v0.49 回血改成按生命上限百分比后，难度 15 起每级 +0.5%（难度 40 ×1.125）抵消回血
 const eEarly = L => L >= 15 ? 1 + 0.005 * (L - 15) : 0.6 + 0.4 * (L - 1) / 14;
-const eMelee = (L, ty) => L * (ty && ty.boss ? 2 : ty && ty.elite ? 1.5 : 1), eRanged = L => 0.7 * L;
+// v0.87（用户定）：敌伤 = 兵种基础 × (1 + 0.05L) + 等级加成（近战 0.5L，精英 0.75L，Boss 1L；远程 0.35L；范围 0.5L）
+const eMul = L => 1 + 0.05 * L;
+const eMelee = (L, ty) => 0.5 * L * (ty && ty.boss ? 2 : ty && ty.elite ? 1.5 : 1), eRanged = L => 0.35 * L;
+const eHit = (base, add, L) => base * eMul(L) + add;
 // 绝技伤害系数（攻击的百分比）
 const SKPOW = { xuchu: [['震开', 60]], taishici: [['短戟', 60]], chengong: [['大火每秒', 50]], guan: [['冲撞', 30], ['刀气每秒', 70]], lvbu: [['巨箭', 300]], zhangfei: [['怒吼', 45]], liubei: [['关羽虚影', 38], ['张飞虚影', 44]],
   zhaoyun: [['冲撞每 0.2 秒', 30]], xushu: [['阵内每秒', 30]], sunjian: [['震击', 80]], xiahoudun: [['震退', 40]], huanggai: [['每处大火每秒', 45]], gaoshun: [['震退每 0.5 秒', 25]], dianwei: [['震击每 0.5 秒', 30]], sunce: [['横扫', 90]], pangtong: [['锁敌', 60]], huangzhong: [['每箭', 120]] };
 function skillPowText(id, atk) { const a = SKPOW[id]; if (!a) return '绝技本身不造成伤害（增益类）'; return '绝技伤害：' + a.map(([n, v]) => `${n} ${Math.round(v * atk / 100)}（攻击×${v}%）`).join('，'); }
 function atkDesc(t, atk) { return String(t).replace(/伤害 (\d+)/g, (m, n) => `伤害 <b>${Math.round(n * atk / 100)}</b>（攻击×${n}%）`); }
-function enemyAttrs(L) { return { melee: L, ranged: Math.round(eRanged(L) * 10) / 10, hp: Math.round(100 * hpF(L)), def: eDef(L) }; }
+function enemyAttrs(L) { return { mul: Math.round(eMul(L) * 100) / 100, melee: Math.round(eMelee(L) * 10) / 10, ranged: Math.round(eRanged(L) * 10) / 10, hp: Math.round(100 * hpF(L)), def: eDef(L) }; }
 const densF = L => 0.85 + 0.015 * L;        // 敌兵数量：lv1 0.87，lv10 1.0，lv35 1.38
 const eliteF = L => hpF(L) / hpF(10);       // 精英和 Boss 血量（基础数值按 lv10 设计）
 
@@ -2192,7 +2195,7 @@ function kill(e) {
   if (!ty.elite && !ty.boss && Math.random() < 0.006) G.gems.push({ x: e.x + 10, y: e.y, kind: 'food', food: pick(Object.keys(FOODS)), mag: false });
   if (ty.bomb) {
     G.fx.push({ k: 'ring', x: e.x, y: e.y, r: 0, R: 55, t: 0.3, T: 0.3, c: '#d0281c' }); sfx('explode');
-    const p = G.p; if ((p.x - e.x) ** 2 + (p.y - e.y) ** 2 < (55 + p.r) ** 2) hurtPlayer(10 + (G.L || 10));
+    const p = G.p; if ((p.x - e.x) ** 2 + (p.y - e.y) ** 2 < (55 + p.r) ** 2) hurtPlayer(eHit(10, 0.5 * (G.L || 10), G.L || 10));
   }
   if (ty.elite) {
     G.elitesKilled++; if (G.hero.id === 'sunce' && T('b_lang')) G.p.hp = Math.min(G.p.maxHp, G.p.hp + G.p.maxHp * 0.15);
@@ -2706,7 +2709,7 @@ function updateEnemies(dt) {
     // 接触伤害；近战兵贴身时做一下挥砍前冲（纯动画）
     const pd = Math.hypot(p.x - e.x, p.y - e.y);
     if (!ty.ranged && e.atkCd <= 0 && pd < e.r + p.r + 24) { enemyAtk(e, (p.x - e.x) / (pd || 1), (p.y - e.y) / (pd || 1), false); e.atkCd = 0.75 + Math.random() * 0.35; }
-    if (pd < e.r + p.r) hurtPlayer(ty.dmg + eMelee(G.L || 10, ty));
+    if (pd < e.r + p.r) hurtPlayer(eHit(ty.dmg, eMelee(G.L || 10, ty), G.L || 10));
   }
   // 分离（轻量）
   for (const a of grid.values()) {
@@ -2827,7 +2830,7 @@ function updateShots(dt) {
   G.shots = G.shots.filter(s => s.life > 0);
   for (const s of G.eshots) {
     s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt;
-    if ((s.x - p.x) ** 2 + (s.y - p.y) ** 2 < (s.r + p.r) ** 2) { hurtPlayer(s.dmg + eRanged(G.L || 10)); s.life = 0; }
+    if ((s.x - p.x) ** 2 + (s.y - p.y) ** 2 < (s.r + p.r) ** 2) { hurtPlayer(eHit(s.dmg, eRanged(G.L || 10), G.L || 10)); s.life = 0; }
   }
   G.eshots = G.eshots.filter(s => s.life > 0);
   for (const z of G.zones) {
@@ -2846,7 +2849,7 @@ function updateShots(dt) {
       k.done = true;
       G.fx.push({ k: 'bolt', x: k.x, y: k.y, r: k.r, t: 0.25, T: 0.25, c: k.player ? '#d0281c' : k.c });
       if (k.enemies) query(k.x, k.y, k.r, e => hit(e, k.dmg, { stun: 0.3 }));
-      if (k.player && (p.x - k.x) ** 2 + (p.y - k.y) ** 2 < (k.r + p.r) ** 2) hurtPlayer(k.dmg + (G.L || 10));
+      if (k.player && (p.x - k.x) ** 2 + (p.y - k.y) ** 2 < (k.r + p.r) ** 2) hurtPlayer(eHit(k.dmg, 0.5 * (G.L || 10), G.L || 10));
       if (k.player) sfx('thunder');
     }
   }
@@ -3685,6 +3688,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '0.87', d: '2026-12-08', zh: ['敌人伤害公式改为：兵种基础伤害 × (1 + 0.05 × 难度等级) + 等级加成（小兵 0.5、精英 0.75、Boss 1、远程 0.35 × 难度等级）。整体难度基本不变，强兵更痛、弱兵更轻'], en: ['Enemy damage is now unit base × (1 + 0.05 × level) + level bonus (soldier 0.5, elite 0.75, boss 1, ranged 0.35 × level). Overall difficulty about the same; strong units hit harder, weak units softer'] },
   { v: '0.86', d: '2026-12-08', zh: ['每场仍最多一件装备，但之后掉出品质更好的会替换掉原来那件', '精英招降基础几率按难度：简单 10%、正常 20%、困难 30%、梦魇 40%、不可能 50%（原本都是 50%）；章末 Boss 重打 10% 不变'], en: ['Still one gear per battle, but a better-quality drop later replaces the earlier one', 'Base elite recruit chance by difficulty: Easy 10%, Normal 20%, Hard 30%, Nightmare 40%, Impossible 50% (was 50% for all); boss replay 10% unchanged'] },
   { v: '0.85', d: '2026-12-08', zh: ['军功和熟练度的难度倍数改为：简单 0.5、正常 1、困难 1.2、梦魇 1.5、不可能 2（原本跟敌人强度同倍数 0.5/1/3/6/10）', '每场战斗最多获得一件装备（第一件掉落后，本局不再掉装备）'], en: ['Merit and mastery difficulty multipliers: Easy 0.5, Normal 1, Hard 1.2, Nightmare 1.5, Impossible 2 (previously same as enemy strength 0.5/1/3/6/10)', 'At most one gear drop per battle (no more drops after the first)'] },
   { v: '0.84', d: '2026-12-08', zh: ['胜利结算页加「下一关」按钮（同一武将、同一难度直接出征下一关）', '修正：结算页「再战」会把难度重置为正常，现在保持本局难度', '结算页由当关 Boss（或斩将目标、精英）随机说一句台词：战败时挑衅，胜利时不甘心，各 50 句'], en: ['Victory screen has a Next Stage button (same hero and difficulty)', 'Fix: Retry on the result screen reset difficulty to Normal; it now keeps the current difficulty', 'Result screen: the stage boss (or target/elite) says a random line, a taunt on defeat or a sore-loser excuse on victory, 50 each'] },
@@ -3846,7 +3850,7 @@ function simSave(L, setK, relicT) {
   return { s, p };
 }
 function simScore(hid, L) { // 和图表一样：攻击 × 被小兵碰几下倒
-  const P = playerAttrs(hid), arm = buildMods().armor, d = (8 + L) * eEarly(L) * defMul(P.def, L);
+  const P = playerAttrs(hid), arm = buildMods().armor, d = eHit(8, eMelee(L), L) * eEarly(L) * defMul(P.def, L);
   return P.atk * Math.ceil(P.hp / Math.max(1, Math.max(d * 0.7, d - arm)));
 }
 function simRebuild() {
@@ -3892,7 +3896,7 @@ function showSim() {
     <div class="ct" style="margin:4px 0 0">装备强化（五个部位）</div><select id="simEnh" style="${selCss}">${eSel}</select>
     <div class="ct" style="margin:4px 0 0">宝物</div><select id="simRelic" style="${selCss}">${relicSel}</select>
     <div class="ct" style="margin:4px 0 0">亲兵</div><select id="simGd" style="${selCss}">${gSel}</select>
-    ${(() => { const tot = p.lv * ATTR_PER_LV, free = tot - a.atk - a.hp - a.def - a.crit, arm = buildMods().armor, d = (8 + L) * eEarly(L) * defMul(P.def, L), hit = Math.max(1, Math.round(Math.max(d * 0.7, d - arm)));
+    ${(() => { const tot = p.lv * ATTR_PER_LV, free = tot - a.atk - a.hp - a.def - a.crit, arm = buildMods().armor, d = eHit(8, eMelee(L), L) * eEarly(L) * defMul(P.def, L), hit = Math.max(1, Math.round(Math.max(d * 0.7, d - arm)));
       const bt = (k, n, t, on) => `<button class="btn alt" style="width:auto;margin:0;padding:5px 7px;font-size:14px" data-act="simA" data-id="${k}" data-n="${n}" ${on ? '' : 'disabled'}>${t}</button>`;
       const val = { atk: P.atk, hp: P.hp, def: P.def, crit: P.crit + '%' };
       return `<h2 style="margin:12px 0 4px;font-size:19px">武将属性　<span style="font-size:14px;color:${free ? '#b3261e' : '#6b5a3a'}">共 ${tot} 点，未分配 ${free}</span></h2>`
@@ -4129,7 +4133,7 @@ function showSelect() {
       return `<button class="btn ${cd === i ? '' : 'alt'}" style="margin:0;padding:5px 0;font-size:${LANG === 'en' ? 10 : 14}px;min-width:0;white-space:nowrap;overflow:hidden;letter-spacing:${LANG === 'en' ? '-0.3px' : '0'};${cd === i ? `background:${D.c};` : ''}${ok ? '' : 'opacity:.45;'}" data-act="diff" data-id="${i}">${ok ? '' : '🔒'}${D.n}</button>`; }).join('')}</div>`
       + (!diffOpen(st, cd) ? `<div class="small" style="color:#b3261e;margin:0 0 4px">${diffWhy(st, cd)}</div>` : `<div class="small" style="margin:0 0 4px;font-size:12px">${['敌人较弱，军功较少，装备最高良品', '标准难度，装备最高精品', '敌人更强，军功更多，装备良品到绝品', '敌人很强，军功更多，装备必为绝品或神品', '敌人极强，军功最多，装备必为绝品或神品，神品更多'][cd]}</div>`); })()}<div id="stageList">${lbody}</div>
     ${(() => { const P = playerAttrs(selHero), L = STAGES[selStage].lv || 10, E = enemyAttrs(L);
-      return `<div class="small" style="margin:8px 0 0;font-size:14px;color:#2a2118;text-align:left"><b style="color:#2b5d8a">我方 ${HEROES[selHero].name}</b>　攻击 ${P.atk}　生命 ${P.hp}　防御 ${P.def}　暴击 ${P.crit}%<br><b style="color:#8f1d14">敌军 难度 ${L}</b>　近战伤害 +${E.melee}　远程 +${E.ranged}　生命 ${E.hp}　防御 ${E.def}<br><span style="font-size:12px;color:#7a6a50">伤害加在兵种原有伤害上（例：黄巾力士 8+${E.melee}）；生命以基础血量 = 100 计。你打敌人 ×${(defMul(E.def)).toFixed(2)}，你的防御让受到的伤害 ×${defMul(P.def, L).toFixed(2)}</span></div>`; })()}
+      return `<div class="small" style="margin:8px 0 0;font-size:14px;color:#2a2118;text-align:left"><b style="color:#2b5d8a">我方 ${HEROES[selHero].name}</b>　攻击 ${P.atk}　生命 ${P.hp}　防御 ${P.def}　暴击 ${P.crit}%<br><b style="color:#8f1d14">敌军 难度 ${L}</b>　近战伤害 +${E.melee}　远程 +${E.ranged}　生命 ${E.hp}　防御 ${E.def}<br><span style="font-size:12px;color:#7a6a50">伤害 = 兵种原有伤害 ×${E.mul} 再加上面的数（例：黄巾力士 8×${E.mul}+${E.melee}）；生命以基础血量 = 100 计。你打敌人 ×${(defMul(E.def)).toFixed(2)}，你的防御让受到的伤害 ×${defMul(P.def, L).toFixed(2)}</span></div>`; })()}
     <div style="position:sticky;bottom:-18px;margin:10px -16px -18px;padding:8px 12px 10px;background:#f3e9d2;border-top:2px solid #2a2118;z-index:2">
     ${selMsg ? `<div class="small" style="color:#b3261e;font-size:14px;margin:0 0 4px">${selMsg}</div>` : ''}
     <div class="sub" id="stam" style="margin:0 0 6px;font-weight:700;color:#8f1d14">${staminaText()}</div>

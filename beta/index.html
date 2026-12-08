@@ -70,7 +70,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.89';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '0.90';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -3739,6 +3739,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '0.90', d: '2026-12-08', zh: ['敌人攻击和生命倍数调低：困难 ×2（原 ×3）、梦魇 ×3（原 ×6）、不可能 ×5（原 ×10）；简单 ×0.5、正常 ×1 不变'], en: ['Enemy ATK/HP multipliers lowered: Hard ×2 (was ×3), Nightmare ×3 (was ×6), Impossible ×5 (was ×10); Easy ×0.5 and Normal ×1 unchanged'] },
   { v: '0.89', d: '2026-12-08', zh: ['红枣无敌期间武将变大 2 倍并金光闪闪，结束后缩回原样', '屏幕外的食物会在屏幕边缘显示绿色箭头和食物小图标'], en: ['While invincible from Red Dates the hero grows to 2× size and glows gold, shrinking back afterwards', 'Off-screen food shows a green arrow with a small food icon at the screen edge'] },
   { v: '0.88', d: '2026-12-08', zh: ['食物加效果（回血 25% 不变）：炙肉 伤害×2 5 秒、红枣 无敌 5 秒、胡饼 全场敌人定身 5 秒（空中的箭照样飞）、黍饭 吸取全场经验、浊酒 士气直接加满。效果期间武将头上显示图标和剩余秒数'], en: ['Food now has extra effects (25% heal unchanged): Roast Meat 2× damage for 5s, Red Dates invincible 5s, Flatbread freezes all enemies 5s (arrows in flight still fly), Millet Rice pulls in all EXP, Rough Wine fills morale. Icons with seconds left show above the hero'] },
   { v: '0.87', d: '2026-12-08', zh: ['敌人伤害公式改为：兵种基础伤害 × (1 + 0.05 × 难度等级) + 等级加成（小兵 0.5、精英 0.75、Boss 1、远程 0.35 × 难度等级）。整体难度基本不变，强兵更痛、弱兵更轻'], en: ['Enemy damage is now unit base × (1 + 0.05 × level) + level bonus (soldier 0.5, elite 0.75, boss 1, ranged 0.35 × level). Overall difficulty about the same; strong units hit harder, weak units softer'] },
@@ -4120,7 +4121,7 @@ const mainReq = st => st.line === 'main' ? Math.max(0, (st.lv || 10) - 5) : 0;
 function sideBest() { let b = 0; for (const k in save.cleared) { const t = STAGES[k]; if (t && t.line !== 'main' && save.cleared[k]) b = Math.max(b, t.no); } return b; }
 function stageOpen(st) { return save.cleared[st.id] || ((!st.need || save.cleared[st.need]) && sideBest() >= mainReq(st)); }
 // ---------- 难度（v0.76）：敌人攻击和生命倍数；简单、正常一开始就开放，同关通关上一难度才开下一难度；下一关要先通关上一关同难度 ----------
-const DIFFS = [{ n: '简单', m: 0.5, rw: 0.5, rc: 0.1, c: '#2f7d4a' }, { n: '正常', m: 1, rw: 1, rc: 0.2, c: '#2a2118' }, { n: '困难', m: 3, rw: 1.2, rc: 0.3, c: '#2b5d8a' }, { n: '梦魇', m: 6, rw: 1.5, rc: 0.4, c: '#7b3fa0' }, { n: '不可能', m: 10, rw: 2, rc: 0.5, c: '#b3261e' }]; // m = 敌人攻击和生命倍数；rw = 军功和熟练度倍数（v0.85）；rc = 精英招降基础几率（v0.86）
+const DIFFS = [{ n: '简单', m: 0.5, rw: 0.5, rc: 0.1, c: '#2f7d4a' }, { n: '正常', m: 1, rw: 1, rc: 0.2, c: '#2a2118' }, { n: '困难', m: 2, rw: 1.2, rc: 0.3, c: '#2b5d8a' }, { n: '梦魇', m: 3, rw: 1.5, rc: 0.4, c: '#7b3fa0' }, { n: '不可能', m: 5, rw: 2, rc: 0.5, c: '#b3261e' }]; // m = 敌人攻击和生命倍数；rw = 军功和熟练度倍数（v0.85）；rc = 精英招降基础几率（v0.86）
 function clearD(id) { const v = (save.clearD || {})[id]; return v == null ? (save.cleared[id] ? 1 : -1) : v; }
 function prevStage(st) { if (st.need) return STAGES[st.need]; if (st.line === 'main') return null; const a = lineStages(st.line), i = a.indexOf(st); return i > 0 ? a[i - 1] : null; }
 function diffOpen(st, d) { if (!stageOpen(st)) return false; const pv = prevStage(st); if (pv && clearD(pv.id) < d) return false; if (d >= 2 && clearD(st.id) < d - 1) return false; return true; }

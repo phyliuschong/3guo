@@ -73,7 +73,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '1.04';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '1.05';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -920,10 +920,11 @@ TECH.liubei = [
     { id: 'd_de', name: '仁德', max: 2, desc: r => `每秒回血再 +${0.5 * r}` },
     { id: 'd_min', name: '民心', max: 1, desc: () => '吃食物的回复效果翻倍' },
     { id: 'd_huang', name: '皇叔', max: 1, desc: () => '亲兵上限再 +1' }] }];
+const HERO_MAX = 99; // v1.05（用户定）：熟练度上限 30 → 99
 function heroNeed(l) { return 120 + l * 100; }
 function gainHeroXp(id, v) {
   const h = save.heroes[id]; let up = 0; h.xp += v;
-  while (h.lvl < 30 && h.xp >= heroNeed(h.lvl)) { h.xp -= heroNeed(h.lvl); h.lvl++; h.pts++; up++; }
+  while (h.lvl < HERO_MAX && h.xp >= heroNeed(h.lvl)) { h.xp -= heroNeed(h.lvl); h.lvl++; h.pts++; up++; }
   return up;
 }
 function T(id) { return G && G.tech ? (G.tech[id] || 0) : 0; }
@@ -3795,6 +3796,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '1.05', d: '2026-12-09', zh: ['武将熟练度上限由 30 级提高到 99 级；之前满级后多出来的经验会接着算'], en: ['Hero mastery cap raised from Lv30 to Lv99; extra XP earned while capped carries over'] },
   { v: '1.04', d: '2026-12-09', zh: ['模拟器按现行制度：挨打估算计入难度模式倍数、每分钟 +5%（第 10 分钟）、头盔穿戴加成，另列本关 Boss 碰一下的伤害（不吃每分钟加伤）；显示全身穿戴加成合计'], en: ['Simulator uses current rules: hit estimates include difficulty mode, +5%/min (at minute 10), helm worn bonus, plus this stage’s Boss contact hit (no per-minute ramp); shows total worn bonus'] },
   { v: '1.03', d: '2026-12-09', zh: ['意见反馈：官方回复或处理进度有变化时才提醒；看过「我的反馈」后不再提醒，换设备登录也一样'], en: ['Feedback: you’re only notified when a reply or status changes; once you’ve viewed My Feedback it stops, even on other devices'] },
   { v: '1.02', d: '2026-12-09', zh: ['新增午餐、晚餐福利：每天 12:00–14:00、18:00–20:00（手机本地时间）上线，营帐可免费领 30 体力，可超过体力上限'], en: ['New Lunch & Dinner rewards: log in 12:00–14:00 or 18:00–20:00 (device time) to claim 30 free stamina in Camp; can exceed the cap'] },
@@ -3931,7 +3933,7 @@ let SIM = null, SIM_REAL = null; // SIM = { L, hero, stage, set, relic, info, di
 const SIM_A = { r: 2, s: 0.6, t: 0.5 }; // 每关军功系数、熟练度占比、天赋占比（其余花在强化）
 function simProgress(L) {
   let M = 0; for (let j = 1; j <= L; j++) M += SIM_A.r * (110 + 3 * j);
-  let X = SIM_A.s * M, lv = 1; while (lv < 30 && X >= heroNeed(lv)) { X -= heroNeed(lv); lv++; }
+  let X = SIM_A.s * M, lv = 1; while (lv < HERO_MAX && X >= heroNeed(lv)) { X -= heroNeed(lv); lv++; }
   let T = SIM_A.t * M; const tal = { bing: 0, jiang: 0 };
   for (;;) { const k = tal.bing <= tal.jiang ? 'bing' : 'jiang'; if (tal[k] >= TMAX || T < TCOST[tal[k]]) break; T -= TCOST[tal[k]]; tal[k]++; }
   let E = (1 - SIM_A.t) * M, e = 0; while (e < ENH_MAX) { const c = 4 * enhCost(e) / ENH_RATE[e + 1]; if (E < c) break; E -= c; e++; }

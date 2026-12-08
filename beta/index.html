@@ -73,7 +73,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '1.03';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '1.04';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -3795,6 +3795,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '1.04', d: '2026-12-09', zh: ['模拟器按现行制度：挨打估算计入难度模式倍数、每分钟 +5%（第 10 分钟）、头盔穿戴加成，另列本关 Boss 碰一下的伤害（不吃每分钟加伤）；显示全身穿戴加成合计'], en: ['Simulator uses current rules: hit estimates include difficulty mode, +5%/min (at minute 10), helm worn bonus, plus this stage’s Boss contact hit (no per-minute ramp); shows total worn bonus'] },
   { v: '1.03', d: '2026-12-09', zh: ['意见反馈：官方回复或处理进度有变化时才提醒；看过「我的反馈」后不再提醒，换设备登录也一样'], en: ['Feedback: you’re only notified when a reply or status changes; once you’ve viewed My Feedback it stops, even on other devices'] },
   { v: '1.02', d: '2026-12-09', zh: ['新增午餐、晚餐福利：每天 12:00–14:00、18:00–20:00（手机本地时间）上线，营帐可免费领 30 体力，可超过体力上限'], en: ['New Lunch & Dinner rewards: log in 12:00–14:00 or 18:00–20:00 (device time) to claim 30 free stamina in Camp; can exceed the cap'] },
   { v: '1.01', d: '2026-12-09', zh: ['所有玩家的体力一次性补满（每份存档只补一次）'], en: ['One-time stamina refill for every player (once per save)'] },
@@ -4019,7 +4020,11 @@ function showSim() {
     <div class="ct" style="margin:4px 0 0">装备强化（五个部位）</div><select id="simEnh" style="${selCss}">${eSel}</select>
     <div class="ct" style="margin:4px 0 0">宝物</div><select id="simRelic" style="${selCss}">${relicSel}</select>
     <div class="ct" style="margin:4px 0 0">亲兵</div><select id="simGd" style="${selCss}">${gSel}</select>
-    ${(() => { const tot = attrTot(p.lv), free = tot - attrSpent(a), arm = buildMods().armor, d = eHit(8, eMelee(L), L) * eEarly(L) * defMul(P.def, L), hit = Math.max(1, Math.round(Math.max(d * 0.7, d - arm)));
+    ${(() => { const tot = attrTot(p.lv), free = tot - attrSpent(a), M = buildMods(), arm = M.armor, dm = DIFFS[SIM.diff].m || 1;
+      // v1.04：按现行制度估算 —— 难度模式倍数、每分钟 +5%（Boss 不吃）、头盔减伤、前期减伤、防御、护甲（最多抵 30%）
+      const hitOf = (raw, ramp) => { const x = raw * dm * ramp * (1 - (M.dred || 0)) * eEarly(L) * defMul(P.def, L); return Math.max(1, Math.round(Math.max(x * 0.7, x - arm))); };
+      const hit = hitOf(eHit(8, eMelee(L), L), 1), hit10 = hitOf(eHit(8, eMelee(L), L), 1.5), bT = st.boss && ETYPES[st.boss.id], bHit = bT ? hitOf(eHit(bT.dmg, eMelee(L, bT), L), 1) : 0;
+      const wq = []; if (M.batk) wq.push(`基础攻击 +${Math.round(M.batk * 100)}%`); if (M.bhp) wq.push(`基础生命 +${Math.round(M.bhp * 100)}%`); if (M.dred) wq.push(`受到伤害 -${Math.round(M.dred * 100)}%`);
       const bt = (k, n, t, on) => `<button class="btn alt" style="width:auto;margin:0;padding:5px 7px;font-size:14px" data-act="simA" data-id="${k}" data-n="${n}" ${on ? '' : 'disabled'}>${t}</button>`;
       const val = { atk: P.atk, hp: P.hp, def: P.def, crit: P.crit + '%' };
       return `<h2 style="margin:12px 0 4px;font-size:19px">武将属性　<span style="font-size:14px;color:${free ? '#b3261e' : '#6b5a3a'}">共 ${tot} 点，未分配 ${free}</span></h2>`
@@ -4027,7 +4032,7 @@ function showSim() {
           return `<div class="card" style="cursor:default;margin:4px 0;padding:6px 8px"><span style="flex:1"><span class="ct" style="font-size:16px">${A.n}　<b style="color:#8f1d14">${val[k]}</b></span><span class="tag">已加 ${a[k]} 点</span></span>
             <span style="display:flex;gap:3px">${bt(k, -5, '−5', a[k] > 0)}${bt(k, -1, '−1', a[k] > 0)}${bt(k, 1, '+1', free > 0 && !capK)}${bt(k, 5, '+5', free > 0 && !capK)}</span></div>`; }).join('')
         + `<div class="row" style="margin:4px 0"><button class="btn alt" style="margin:0;padding:6px 2px;font-size:14px" data-act="simA" data-id="bal">均衡加点</button><button class="btn alt" style="margin:0;padding:6px 2px;font-size:14px" data-act="simA" data-id="atkall">全加攻击</button><button class="btn alt" style="margin:0;padding:6px 2px;font-size:14px" data-act="simA" data-id="zero">全部清空</button></div>`
-        + `<div class="small" style="text-align:left;margin:2px 0 6px">护甲 ${Math.round(arm)}　受到伤害 ×${defMul(P.def, L).toFixed(2)}　每秒回血 ${(save.talents.liang * 0.4).toFixed(1)}% 生命上限<br>难度 ${L} 的黄巾力士碰一下约掉 ${hit} 血，约 ${Math.ceil(P.hp / hit)} 下倒（不算回血）</div>`; })()}
+        + `<div class="small" style="text-align:left;margin:2px 0 6px">护甲 ${Math.round(arm)}　受到伤害 ×${defMul(P.def, L).toFixed(2)}　每秒回血 ${(save.talents.liang * 0.4).toFixed(1)}% 生命上限${wq.length ? `<br>穿戴加成（全身合计）：${wq.join('，')}` : ''}<br>${DIFFS[SIM.diff].n}·难度 ${L} 的黄巾力士碰一下：开局约掉 ${hit} 血（${Math.ceil(P.hp / hit)} 下倒），第 10 分钟约掉 ${hit10} 血（${Math.ceil(P.hp / hit10)} 下倒）${bT ? `<br>本关 Boss ${bT.name} 碰一下约掉 ${bHit} 血（${Math.ceil(P.hp / bHit)} 下倒，Boss 不吃每分钟加伤）` : ''}<br>以上不算回血和局内兵法。</div>`; })()}
     <div class="small" style="margin:4px 0 0;font-size:14px;color:#2a2118;text-align:left;line-height:1.6">
       <b>预期练度</b>　熟练 Lv ${p.lv}（属性 攻 ${a.atk} / 血 ${a.hp} / 防 ${a.def} / 暴 ${a.crit} 点，技能点 ${p.lv - 1}）<br>
       天赋　将 ${p.jiang}　兵 ${p.bing}　粮 ${p.jiang}　谋 0<br>

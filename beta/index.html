@@ -70,7 +70,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.91';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '0.92';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -643,7 +643,7 @@ const evoMul = w => w.evo ? (EVO[w.id].mul || 1.25) : 1;
 const PE = id => G && G.pevo && G.pevo[id] ? 1 : 0;
 const PASSIVES = {
   jixing: { name: '疾行', ch: '疾', desc: '移动速度 +8%' },
-  jianjia: { name: '坚甲', ch: '甲', desc: '受到伤害 -1' },
+  jianjia: { name: '坚甲', ch: '甲', desc: '受到伤害 -5%' },
   guwu: { name: '鼓舞', ch: '舞', desc: '攻击冷却 -6%' },
   yuanmou: { name: '远谋', ch: '谋', desc: '攻击范围 +10%' },
   tuntian: { name: '屯田', ch: '田', desc: '每秒回血 +0.3% 生命上限' },
@@ -2143,7 +2143,7 @@ function computeStats() {
     cd: h.cdMul * (1 - 0.06 * (p.guwu || 0) - 0.1 * PE('guwu')) * (1 + G.mods.cd) * (G.fjT > 0 ? 0.5 : 1) * (h.id === 'huanggai' ? 1 - (0.3 + 0.1 * T('k_lao')) * (1 - G.p.hp / G.p.maxHp) : 1) * (h.id === 'dianwei' && G.p.hp < G.p.maxHp * 0.5 ? 0.8 : 1) * (G.elT > 0 ? 0.5 : 1) * (G.htT > 0 ? 0.6 : 1),
     area: 1 + 0.1 * (p.yuanmou || 0) + 0.2 * PE('yuanmou') + G.mods.area,
     speed: h.speed * (1 + 0.08 * (p.jixing || 0) + 0.15 * PE('jixing') + G.mods.speed + 0.1 * T('l_chitu') + 0.1 * T('y_ma') + 0.05 * T('x_you') + 0.1 * T('b_su') + 0.1 * T('m_ying') + 0.1 * T('a_ma') + 0.1 * T('q_dun')) * (G.lyT > 0 ? 1.2 : 1) * (G.qjT > 0 ? 1.7 : 1) * (G.bwT > 0 ? 1.3 : 1) * (G.jyT > 0 ? 1.4 : 1),
-    armor: (p.jianjia || 0) + G.mods.armor + (h.id === 'gaoshun' ? 2 + T('o_jia') : 0) + (h.id === 'huanggai' ? 2 * T('k_jia') : 0) + (h.id === 'dianwei' ? 2 * T('e_jia') : 0),
+    armor: G.mods.armor + (h.id === 'gaoshun' ? 2 + T('o_jia') : 0) + (h.id === 'huanggai' ? 2 * T('k_jia') : 0) + (h.id === 'dianwei' ? 2 * T('e_jia') : 0),
     regen: G.mods.regen + (h.id === 'liubei' ? 0.5 + 0.5 * T('d_de') : 0) + (h.id === 'huanggai' ? 0.5 * T('k_zhong') : 0) + (h.id === 'diaochan' ? 0.5 * T('m_xin') : 0),
     pickup: 90 * (1 + 0.25 * (p.chihou || 0) + 0.12 * t.liang + G.mods.pickup) * (1 + PE('chihou')),
     xp: 1 + 0.08 * (p.zhongshang || 0) + 0.25 * PE('zhongshang') + 0.06 * t.mou + G.mods.xp + (h.id === 'sunjian' ? 0.15 * T('s_xi') : 0),
@@ -2270,6 +2270,7 @@ function hurtPlayer(d) {
   if (G.mods.special.xianzhen && p.hp < p.maxHp * 0.5) d *= 1 - Math.min(0.6, 0.3 * G.mods.special.xianzhen);
   if (PE('jixing') && p.moving && Math.random() < 0.15) { addText(p.x, p.y - 22, '闪', '#2b5d8a'); p.iframes = 0.3; return; }
   if (G.tbT > 0) d *= 0.7;
+  if (G.passives.jianjia) d *= 1 - 0.05 * G.passives.jianjia; // v0.92 坚甲：每级受到伤害 -5%
   d *= eEarly(G.L || 10);
   d *= defMul((G.def || 0) + 25 * PE('jianjia'), G.L || 10);
   d = Math.max(1, Math.round(Math.max(d * 0.7, d - S.armor))); // 护甲最多抵掉 30%
@@ -3745,6 +3746,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '0.92', d: '2026-12-08', zh: ['兵法「坚甲」改为每级受到伤害 -5%（5 级共 -25%），原为每级护甲 +1'], en: ['Art “Sturdy Armor” now reduces damage taken by 5% per level (−25% at Lv5); was +1 armor per level'] },
   { v: '0.91', d: '2026-12-08', zh: ['属性加点改版：每项初始 1 点，熟练度每升一级 10 点。攻击加成 = 点数 × 点数 ÷ 10（每点最多 ×3），生命加成 = 3 × 点数 × 点数 ÷ 10（每点最多 ×9）；防御每点 0.6、暴击每点 0.15%。所有武将的旧加点已清空，按新规则补发属性点，请到营帐重新分配'], en: ['Attribute rework: each stat starts at 1 pt, +10 pts per mastery level. ATK bonus = pts × pts ÷ 10 (max ×3 per pt), HP bonus = 3 × pts × pts ÷ 10 (max ×9 per pt); DEF 0.6 and Crit 0.15% per pt. All old allocations were reset and points re-granted under the new rules; reassign them in Camp'] },
   { v: '0.90', d: '2026-12-08', zh: ['敌人攻击和生命倍数调低：困难 ×2（原 ×3）、梦魇 ×3（原 ×6）、不可能 ×5（原 ×10）；简单 ×0.5、正常 ×1 不变'], en: ['Enemy ATK/HP multipliers lowered: Hard ×2 (was ×3), Nightmare ×3 (was ×6), Impossible ×5 (was ×10); Easy ×0.5 and Normal ×1 unchanged'] },
   { v: '0.89', d: '2026-12-08', zh: ['红枣无敌期间武将变大 2 倍并金光闪闪，结束后缩回原样', '屏幕外的食物会在屏幕边缘显示绿色箭头和食物小图标'], en: ['While invincible from Red Dates the hero grows to 2× size and glows gold, shrinking back afterwards', 'Off-screen food shows a green arrow with a small food icon at the screen edge'] },

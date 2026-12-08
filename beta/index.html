@@ -70,7 +70,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.84';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '0.85';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -2212,7 +2212,7 @@ function kill(e) {
   }
 }
 function dropLoot(e) {
-  const dp = dropPool(e), df = G.diff == null ? 1 : G.diff; if (!dp || !dp.ids.length || Math.random() >= (df >= 4 ? 1 : dp.p * [1, 1, 1.2, 1.4][df])) return;
+  const dp = dropPool(e), df = G.diff == null ? 1 : G.diff; if (G.loot.length >= 1) return; /* v0.85 每场最多一件装备 */ if (!dp || !dp.ids.length || Math.random() >= (df >= 4 ? 1 : dp.p * [1, 1, 1.2, 1.4][df])) return;
   const it = rollItem(dp.ids, e.type.boss, G.stage.lv);
   // v0.82：简单最高良，正常最高精，困难良~绝，梦魇 65% 绝 35% 神，不可能 35% 绝 65% 神
   it.r = df === 0 ? Math.min(it.r, 1) : df === 1 ? Math.min(it.r, 2) : df === 2 ? Math.min(3, Math.max(it.r, 1)) : df === 3 ? (Math.random() < 0.35 ? GOD_R : 3) : (Math.random() < 0.65 ? GOD_R : 3); godRoll(it); G.loot.push(it);
@@ -3568,12 +3568,12 @@ function endRun(win, how) {
   G.state = 'over'; G.paused = true;
   pauseBtn.style.display = 'none'; skillBtn.style.display = 'none';
   const mins = Math.floor(G.t / 60);
-  const merit0 = Math.round((G.kills * 0.1 + mins * 5 + G.elitesKilled * 15 + (G.bossKilled ? 60 : 0) + (win ? (how === 'boss' ? 40 : 20) : 0) + (G.bonusMerit || 0)) * (PE('zhongshang') ? 1.2 : 1)), merit = Math.round(merit0 * (G.dmul || 1)); // 军功、熟练度 × 难度倍数
+  const merit0 = Math.round((G.kills * 0.1 + mins * 5 + G.elitesKilled * 15 + (G.bossKilled ? 60 : 0) + (win ? (how === 'boss' ? 40 : 20) : 0) + (G.bonusMerit || 0)) * (PE('zhongshang') ? 1.2 : 1)), merit = Math.round(merit0 * DIFFS[G.diff == null ? 1 : G.diff].rw); // 军功、熟练度 × 难度倍数
   const lootHtml = G.loot.map(it => `<div class="stat"><span style="color:${RARITY[it.r].c}">【${RARITY[it.r].n}】${ITEMS[it.t].name}</span><span style="font-size:12px;text-align:right">${itemDesc(it)}</span></div>`).join('');
   for (const it of G.loot) { it.id = save.nextId++; save.inv.push(it); }
   let autoSalv = 0;
   while (save.inv.length > 40) { const i = save.inv.findIndex(x => !Object.values(save.equip).includes(x.id)); if (i < 0) break; autoSalv += salvageValue(save.inv[i]); save.inv.splice(i, 1); }
-  const hs = save.heroes[G.hero.id], ups = gainHeroXp(G.hero.id, merit); // v0.78 熟练度也按难度倍数
+  const hs = save.heroes[G.hero.id], ups = gainHeroXp(G.hero.id, merit); // 熟练度与军功同用难度奖励倍数 rw（v0.85）
   save.merit += merit + autoSalv; save.runs++; if (win) save.wins++; save.best = Math.max(save.best, Math.floor(G.t)); store();
   G.diffUp = null; if (win) { const was = clearD(G.stage.id); save.cleared[G.stage.id] = true; save.clearD[G.stage.id] = Math.max(was, G.diff || 0); if ((G.diff || 0) >= 1 && G.diff > was && G.diff < DIFFS.length - 1) G.diffUp = G.diff + 1; }
   G.bossGuard = null; if (win && G.bossKilled && G.wasCleared && G.stage.boss && FOLLOWERS[G.stage.boss.id] && !SIM_REAL && Math.random() < GUARD_BOSS_RATE) { const was = addGuard(G.stage.boss.id); G.bossGuard = { id: G.stage.boss.id, was }; store(); }
@@ -3683,6 +3683,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '0.85', d: '2026-12-08', zh: ['军功和熟练度的难度倍数改为：简单 0.5、正常 1、困难 1.2、梦魇 1.5、不可能 2（原本跟敌人强度同倍数 0.5/1/3/6/10）', '每场战斗最多获得一件装备（第一件掉落后，本局不再掉装备）'], en: ['Merit and mastery difficulty multipliers: Easy 0.5, Normal 1, Hard 1.2, Nightmare 1.5, Impossible 2 (previously same as enemy strength 0.5/1/3/6/10)', 'At most one gear drop per battle (no more drops after the first)'] },
   { v: '0.84', d: '2026-12-08', zh: ['胜利结算页加「下一关」按钮（同一武将、同一难度直接出征下一关）', '修正：结算页「再战」会把难度重置为正常，现在保持本局难度', '结算页由当关 Boss（或斩将目标、精英）随机说一句台词：战败时挑衅，胜利时不甘心，各 50 句'], en: ['Victory screen has a Next Stage button (same hero and difficulty)', 'Fix: Retry on the result screen reset difficulty to Normal; it now keeps the current difficulty', 'Result screen: the stage boss (or target/elite) says a random line, a taunt on defeat or a sore-loser excuse on victory, 50 each'] },
   { v: '0.83', d: '2026-12-08', zh: ['模拟器加入现行制度：难度模式（简单到不可能）、装备品质（含神品）、五个部位强化 +0~+15、任选套装、亲兵上阵（1~3 星）'], en: ['Simulator now covers current systems: difficulty mode, gear quality (incl. Divine), enhancement +0~+15, any set, deployed guards (1-3 stars)'] },
   { v: '0.82', d: '2026-12-08', zh: ['新品质「神」：属性 ×3，另带一个随机附加技能（破军、疾风、金身、追风、鼓魂、天授、回春、摄魂）；只从梦魇、不可能难度或绝品 3 合 1 得到', '品质倍数调整：良 1.3、精 1.7、绝 2.3', '难度掉落：简单最高良，正常最高精，困难良到绝，梦魇 65% 绝 35% 神，不可能 35% 绝 65% 神', '难度倍数：困难 ×3、梦魇 ×6、不可能 ×10'], en: ['New quality Divine: stats ×3 plus one random bonus skill; only from Nightmare, Impossible, or combining three Epics', 'Quality multipliers: Fine 1.3, Superior 1.7, Epic 2.3', 'Drops by mode: Easy up to Fine, Normal up to Superior, Hard Fine to Epic, Nightmare 65% Epic 35% Divine, Impossible 35% Epic 65% Divine', 'Difficulty multipliers: Hard ×3, Nightmare ×6, Impossible ×10'] },
@@ -4059,7 +4060,7 @@ const mainReq = st => st.line === 'main' ? Math.max(0, (st.lv || 10) - 5) : 0;
 function sideBest() { let b = 0; for (const k in save.cleared) { const t = STAGES[k]; if (t && t.line !== 'main' && save.cleared[k]) b = Math.max(b, t.no); } return b; }
 function stageOpen(st) { return save.cleared[st.id] || ((!st.need || save.cleared[st.need]) && sideBest() >= mainReq(st)); }
 // ---------- 难度（v0.76）：敌人攻击和生命倍数；简单、正常一开始就开放，同关通关上一难度才开下一难度；下一关要先通关上一关同难度 ----------
-const DIFFS = [{ n: '简单', m: 0.5, c: '#2f7d4a' }, { n: '正常', m: 1, c: '#2a2118' }, { n: '困难', m: 3, c: '#2b5d8a' }, { n: '梦魇', m: 6, c: '#7b3fa0' }, { n: '不可能', m: 10, c: '#b3261e' }];
+const DIFFS = [{ n: '简单', m: 0.5, rw: 0.5, c: '#2f7d4a' }, { n: '正常', m: 1, rw: 1, c: '#2a2118' }, { n: '困难', m: 3, rw: 1.2, c: '#2b5d8a' }, { n: '梦魇', m: 6, rw: 1.5, c: '#7b3fa0' }, { n: '不可能', m: 10, rw: 2, c: '#b3261e' }]; // m = 敌人攻击和生命倍数；rw = 军功和熟练度倍数（v0.85）
 function clearD(id) { const v = (save.clearD || {})[id]; return v == null ? (save.cleared[id] ? 1 : -1) : v; }
 function prevStage(st) { if (st.need) return STAGES[st.need]; if (st.line === 'main') return null; const a = lineStages(st.line), i = a.indexOf(st); return i > 0 ? a[i - 1] : null; }
 function diffOpen(st, d) { if (!stageOpen(st)) return false; const pv = prevStage(st); if (pv && clearD(pv.id) < d) return false; if (d >= 2 && clearD(st.id) < d - 1) return false; return true; }

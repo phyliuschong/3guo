@@ -73,7 +73,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '1.09';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '1.10';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -924,11 +924,14 @@ TECH.liubei = [
     { id: 'd_huang', name: '皇叔', max: 1, desc: () => '亲兵上限再 +1' }] }];
 const HERO_MAX = 99; // v1.05（用户定）：熟练度上限 30 → 99
 function heroNeed(l) { return 120 + l * 100; }
-function gainHeroXp(id, v) {
+function gainHeroXp(id, v, noShare) {
   const h = save.heroes[id]; let up = 0; h.xp += v;
   while (h.lvl < HERO_MAX && h.xp >= heroNeed(h.lvl)) { h.xp -= heroNeed(h.lvl); h.lvl++; h.pts++; up++; }
+  // v1.10（用户定）：出战武将获得的熟练度经验，另有 20% 分给其他已解锁的武将（各得 20%）
+  if (!noShare) { const sv = Math.floor(v * XP_SHARE); if (sv > 0) for (const o of Object.values(HEROES)) if (o.id !== id && save.heroes[o.id] && heroOpen(o)) gainHeroXp(o.id, sv, 1); }
   return up;
 }
+const XP_SHARE = 0.2;
 // v1.06（用户定）：修炼 —— 技能树全部点满后开放，等级 n 不设上限，现有公式算完后再 ×(1 + n/50)
 const XIU = [{ id: 'xz_cui', name: '淬锋', d: '所有兵器伤害' }, { id: 'xz_qiang', name: '强身', d: '生命上限' }, { id: 'xz_ning', name: '凝神', d: '兵器冷却', div: 1 }, { id: 'xz_xu', name: '蓄势', d: '绝技伤害' }];
 const xiuF = n => 1 + (n || 0) / 50, XIU_MAX = 50; // v1.09 每节点最多 50 级
@@ -1389,6 +1392,22 @@ const FACT3 = {
 for (const [line, arr] of Object.entries(FACT3)) arr.forEach((st, i) => { const no = 21 + i, f = { wei: '魏', wu: '吴', qun: '群雄' }[line];
   Object.assign(st, { line, no, lv: no, idx: `${f}线 · 第 ${no} 关`, bg: st.bg || { wei: '#e2d6b8', wu: '#d8dcc4', qun: '#e2d0bc' }[line], grass: st.grass || 'rgba(80,75,50,0.3)', elites: st.elites || [], need: i ? arr[i - 1].id : line + '20' });
   if (!st.win) st.win = ['', '']; STAGES[st.id] = st; });
+// v1.10（用户定）：关卡时长统一 —— 小关 5 分钟、精英关 8 分钟、大关（章末 Boss 关、主线）10 分钟；
+// 刷兵波次、事件、精英/目标/Boss 出场时间和斩敌数按比例缩放。温酒斩华雄（一通鼓内）保留 3 分钟。
+const STAGE_LEN = { normal: 300, elite: 480, final: 600, main: 600 };
+for (const st of Object.values(STAGES)) {
+  if (st.id === 'shu18') continue;
+  const old = st.len || RUN_LEN, nl = STAGE_LEN[st.line === 'main' ? 'main' : st.type] || old; if (nl === old) continue;
+  const f = nl / old, sc = x => Math.round(x * f); st.len = nl;
+  if (Array.isArray(st.rings)) st.rings = st.rings.map(x => typeof x === 'number' ? sc(x) : x);
+  if (Array.isArray(st.events)) st.events = st.events.map(sc);
+  if (Array.isArray(st.elites)) for (const e of st.elites) if (e && e.at != null) e.at = sc(e.at);
+  if (st.target && st.target.at != null) st.target.at = sc(st.target.at);
+  if (st.boss && st.boss.at != null && st.boss.at > 60) st.boss.at = sc(st.boss.at);
+  if (st.killGoal) st.killGoal = Math.round(st.killGoal * f / 10) * 10;
+  const mn = nl / 60, tx = t => typeof t === 'string' ? t.replace(/\d+ 分钟/g, mn + ' 分钟') : t;
+  st.goal = tx(st.goal); if (st.killGoal) st.goal = st.goal.replace(/斩敌 \d+/, '斩敌 ' + st.killGoal); st.hold = tx(st.hold); if (st.win) st.win = st.win.map(tx); st.fail = tx(st.fail);
+}
 const FACTIONS = {
   shu: { name: '蜀', start: '关羽、诸葛亮', ch: [['桃园起兵', '张飞'], ['讨伐董卓', '刘备'], ['千里走单骑', '赵云'], ['新野博望', '徐庶'], ['长坂赤壁', '庞统'], ['荆南四郡', '黄忠'], ['入川', '马超'], ['汉中之争', '魏延'], ['南中平叛', '黄月英'], ['六出祁山', '姜维']] },
   wei: { name: '魏', start: '曹操', ch: [['陈留起兵', '夏侯惇'], ['兖州争霸', '典韦'], ['宛城之变', '许褚'], ['白门楼', '张辽'], ['官渡之战', '徐晃'], ['北征乌桓', '郭嘉'], ['赤壁突围', '曹仁'], ['合肥逍遥津', '张郃'], ['汉中之争', '夏侯渊'], ['拒守祁山', '司马懿']] },
@@ -2068,9 +2087,10 @@ function speedMenu() {
 const hpF = L => 0.6 + 0.09 * L;          // 小兵血量：lv1 0.69，lv10 1.5，lv20 2.4，lv40 4.2
 const dmgF = L => 0.7 + 0.03 * L;           // 敌方攻击：lv1 0.73，lv10 1.0，lv40 1.9
 const eDef = L => Math.round(Math.max(0, L - 5) * 1.5); // 敌方防御：lv10 8，lv40 53
-const defMul = (d, L) => { const k = 100 + 5 * (L || 0); return k / (k + Math.max(0, d)); }; // 难度越高，同样防御减伤越少
+const defMul = (d, L) => { const k = 100 + 3 * (L || 0); // v1.10：K = 100 + 3×难度（原 5×）
+ return k / (k + Math.max(0, d)); }; // 难度越高，同样防御减伤越少
 // ---------- 基础属性（每熟练级 3 点） ----------
-const ATTRS = { atk: { n: '攻击', per: 1, u: '', q: 1 }, hp: { n: '生命', per: 3, u: '', q: 1 }, def: { n: '防御', per: 0.6, u: '' }, crit: { n: '暴击', per: 0.3, u: '%' } }; // v0.91：攻击、生命按点数平方成长
+const ATTRS = { atk: { n: '攻击', per: 1, u: '', q: 1 }, hp: { n: '生命', per: 3, u: '', q: 1 }, def: { n: '防御', per: 1, u: '' }, crit: { n: '暴击', per: 0.3, u: '%' } }; // v0.91：攻击、生命按点数平方成长
 const ATTR_PER_LV = 10, CRIT_MAX = 40, ATTR_Q_CAP = 3;
 // v0.91（用户定）：每项初始 1 点，熟练度每升一级 10 点；攻击/生命每点倍数 = 点数/10（最多 ×3）
 const attrLvPts = l => 7 + Math.floor((l - 1) / 5); // v0.99（用户定）：熟练度第 1–5 级每级 7 点，6–10 级每级 8 点，依此类推
@@ -3814,6 +3834,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '1.10', d: '2026-12-09', zh: ['防御每点 +1（原 0.6），难度对防御的削弱减轻：K = 100 + 3×难度（原 5×）', '关卡时长统一：小关 5 分钟、精英关 8 分钟、章末大关和主线 10 分钟，刷兵、事件和斩敌数按比例调整（温酒斩华雄仍是 3 分钟）', '出战武将获得的熟练度经验，其他已解锁武将各分到 20%'], en: ['DEF is now +1 per point (was 0.6), and difficulty weakens DEF less: K = 100 + 3 × Difficulty (was 5×)', 'Stage lengths unified: normal 5 min, elite 8 min, chapter finales and Main battles 10 min; waves, events and kill goals scaled to match (Hua Xiong stays at 3 min)', 'Every other unlocked hero gets 20% of the mastery EXP your fighting hero earns'] },
   { v: '1.09', d: '2026-12-09', zh: ['午餐/晚餐福利和看广告次数改按服务器时间计算，改手机时间无效', '看广告领的体力可以超过上限', '修炼每项最多 50 级', '暴击每点 0.3%（原 0.15%）', '小兵血量每分钟 +30%（原 45%），敌军伤害每分钟 +8%（原 5%）', '远程兵的箭伤害 ×1.2', '精英和 Boss 各自最多掉一件装备', '胡饼对 Boss 不再定身，改为减速 50%', '游客在营帐首页会看到注册提醒'], en: ['Meal rewards and daily ad limits now follow server time; changing the phone clock no longer works', 'Stamina from ads can exceed the cap', 'Each Training node is capped at Lv 50', 'Crit is now 0.3% per point (was 0.15%)', 'Minion HP grows 30% per minute (was 45%); enemy DMG grows 8% per minute (was 5%)', 'Ranged troops deal 1.2x arrow DMG', 'Elites and Bosses can each drop one piece of gear per battle', 'Flatbread no longer freezes Bosses; it slows them by 50% instead', 'Guests see a sign-up reminder on the Camp home screen'] },
   { v: '1.08', d: '2026-12-09', zh: ['敌人伤害公式改为：原有伤害 × (1 + 难度/20) × 1.3，不再另加等级加成。原有伤害高的兵种更痛、弱兵更轻'], en: ['Enemy damage is now base DMG × (1 + Difficulty/20) × 1.3, with no flat level bonus; strong troop types hit harder, weak ones lighter'] },
   { v: '1.07', d: '2026-12-09', zh: ['修正：选关页的掉落说明改为按所选难度显示掉率和品质（原本一律显示正常难度的数字）'], en: ['Fix: stage drop info now shows rates and rarity for the selected difficulty (it always showed Normal before)'] },
@@ -4365,7 +4386,7 @@ function showCamp() {
       <h2 style="margin:14px 0 6px;font-size:19px">属性　<span style="font-size:14px;color:#6b5a3a">可用属性点 <b style="color:#b3261e">${free}</b></span></h2>`;
     body += Object.entries(ATTRS).map(([k, A]) => { const cap = k === 'crit' && PA.crit >= CRIT_MAX;
       return `<div class="card" style="cursor:default;margin:4px 0;padding:8px"><span style="flex:1"><span class="ct" style="font-size:16px">${A.n}　<b style="color:#8f1d14">${PA[k]}${A.u}</b></span><span class="tag">${a[k] + 1} 点（含初始 1 点）${A.q ? `　目前每点 ×${(A.per * attrQm(a[k] + 1)).toFixed(1)}` : ''}　下一点要 ${attrStepCost(a[k] + 2)} 可用点</span>
-        <div class="cd">${{ atk: '攻击加成 = 点数 × 倍数，倍数 = 点数 ÷ 10（最多 ×3），点数越多每点越值钱。所有兵器和绝技的伤害都按攻击计算', hp: '生命加成 = 3 × 点数 × 倍数，倍数 = 点数 ÷ 10（最多 ×3）', def: '每点 +0.6 防御。受到伤害 ×K/(K+防御)，K = 100 + 5×难度，难度越高防御越不顶用', crit: `每点 +0.3% 暴击率（上限 ${CRIT_MAX}%），暴击伤害 ×1.5` }[k]}</div></span>
+        <div class="cd">${{ atk: '攻击加成 = 点数 × 倍数，倍数 = 点数 ÷ 10（最多 ×3），点数越多每点越值钱。所有兵器和绝技的伤害都按攻击计算', hp: '生命加成 = 3 × 点数 × 倍数，倍数 = 点数 ÷ 10（最多 ×3）', def: '每点 +1 防御。受到伤害 ×K/(K+防御)，K = 100 + 3×难度，难度越高防御越不顶用', crit: `每点 +0.3% 暴击率（上限 ${CRIT_MAX}%），暴击伤害 ×1.5` }[k]}</div></span>
         <span style="display:flex;gap:4px"><button class="btn" style="width:auto;margin:0;padding:6px 10px;font-size:14px" data-act="attr" data-id="${k}" data-n="1" ${free >= attrStepCost(a[k] + 2) && !cap ? '' : 'disabled'}>+1</button><button class="btn" style="width:auto;margin:0;padding:6px 10px;font-size:14px" data-act="attr" data-id="${k}" data-n="5" ${free >= attrStepCost(a[k] + 2) && !cap ? '' : 'disabled'}>+5</button><button class="btn" style="width:auto;margin:0;padding:6px 10px;font-size:14px" data-act="attr" data-id="${k}" data-n="10" ${free >= attrStepCost(a[k] + 2) && !cap ? '' : 'disabled'}>+10</button></span></div>`; }).join('');
     body += `<div class="small" style="text-align:left;color:#8f1d14">${skillPowText(campHero, PA.atk)}<br>${atkDesc(WEAPONS[hd.weapon].desc(1), PA.atk)}</div><div class="small">数值已含天赋、装备和名将录加成。每项属性初始 1 点。熟练度第 1–5 级每级给 7 个可用属性点，6–10 级每级 8 个，依此类推。加点费用按该项点数分档：第 1–10 点每点 1、11–20 点每点 2、21–30 点每点 3，依此类推。看一次广告即可重置。</div><button class="btn alt" data-act="attrreset">重置属性点</button>`;
     const h = save.heroes[campHero];

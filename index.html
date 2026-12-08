@@ -19,6 +19,8 @@
   #hudbtns{position:fixed;inset:0;pointer-events:none}
   .hbtn{position:absolute;pointer-events:auto;border:2px solid #2a2118;background:#f3e9d2;color:#2a2118;font:inherit;font-weight:700;border-radius:50%;display:none;align-items:center;justify-content:center}
   #pauseBtn{top:calc(env(safe-area-inset-top) + 18px);right:12px;width:40px;height:40px;font-size:18px}
+  #spdBtn{top:calc(env(safe-area-inset-top) + 18px);right:60px;width:40px;height:40px;font-size:13px;letter-spacing:-.5px}
+  #spdBtn.fast{background:#b3261e;color:#fff6e0;border-color:#5a120d}
   #skillBtn{bottom:calc(env(safe-area-inset-bottom) + 28px);right:22px;width:84px;height:84px;font-size:15px;line-height:1.2;text-align:center;opacity:.45}
   #skillBtn.ready{opacity:1;background:#b3261e;color:#fff6e0;border-color:#5a120d;box-shadow:0 0 18px #ffb04080}
   #ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(20,15,10,.72);padding:16px;box-sizing:border-box;overflow:auto}
@@ -50,6 +52,7 @@
 <canvas id="c"></canvas>
 <div id="hudbtns">
   <button id="pauseBtn" class="hbtn">❚❚</button>
+  <button id="spdBtn" class="hbtn">1×</button>
   <button id="skillBtn" class="hbtn">绝技</button>
 </div>
 <div id="ov"></div>
@@ -57,7 +60,7 @@
 'use strict';
 // ====================== 基础 ======================
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const ov = document.getElementById('ov'), skillBtn = document.getElementById('skillBtn'), pauseBtn = document.getElementById('pauseBtn');
+const ov = document.getElementById('ov'), skillBtn = document.getElementById('skillBtn'), pauseBtn = document.getElementById('pauseBtn'), spdBtn = document.getElementById('spdBtn');
 let W = 0, H = 0, DPR = 1;
 const safeProbe = document.createElement('div'); safeProbe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top);width:1px;visibility:hidden'; document.body.appendChild(safeProbe);
 let safeTop = 0;
@@ -70,7 +73,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.93';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '0.94';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -2026,6 +2029,12 @@ addEventListener('keyup', e => { if (typingIn(e)) return; input.keys[e.code] = f
 document.addEventListener('visibilitychange', () => { if (document.hidden && G && G.state === 'play' && !G.paused) togglePause(); });
 skillBtn.addEventListener('click', () => castSkill());
 pauseBtn.addEventListener('click', () => togglePause());
+// v0.94 游戏加速：1 / 1.2 / 1.5 / 2 / 2.5 / 3 倍，记住选择
+const GSPEEDS = [1, 1.2, 1.5, 2, 2.5, 3];
+let GSPEED = (() => { const v = parseFloat(localStorage.getItem('sgss_gspeed')); return GSPEEDS.includes(v) ? v : 1; })();
+function spdShow() { spdBtn.textContent = GSPEED + '×'; spdBtn.classList.toggle('fast', GSPEED > 1); }
+spdShow();
+spdBtn.addEventListener('click', () => { GSPEED = GSPEEDS[(GSPEEDS.indexOf(GSPEED) + 1) % GSPEEDS.length]; try { localStorage.setItem('sgss_gspeed', GSPEED); } catch (e) {} spdShow(); });
 
 // ====================== 难度等级 ======================
 // 每关有一个难度等级 lv：蜀线第 n 关 = n；主线见 STAGES。所有数值都由它推出来。
@@ -2125,7 +2134,7 @@ function newRun(heroId, stageId, diff) {
   if (hero.id === 'chengong') G.rerolls += 1 + 2 * (tech.q_chou || 0);
   if (stage.escort) { const ch = Math.round(700 * 1.25 * hpF(L)); G.cart = { x: 0, y: 60, hp: ch, maxHp: ch, r: 24 }; }
   S = computeStats();
-  pauseBtn.style.display = 'flex'; skillBtn.style.display = 'flex';
+  pauseBtn.style.display = spdBtn.style.display = 'flex'; skillBtn.style.display = 'flex';
   skillBtn.textContent = hero.skill;
   hideOv();
   banner(`${stage.idx} · ${stage.name}`, SIM_REAL ? `模拟 · 难度 ${L} · ${stage.goal}` : stage.goal);
@@ -3630,7 +3639,7 @@ function nextStageOf(st) { const a = lineStages(st.line), i = a.indexOf(st); con
 function endRun(win, how) {
   if (G.state !== 'play') return;
   G.state = 'over'; G.paused = true;
-  pauseBtn.style.display = 'none'; skillBtn.style.display = 'none';
+  pauseBtn.style.display = spdBtn.style.display = 'none'; skillBtn.style.display = 'none';
   const mins = Math.floor(G.t / 60);
   const merit0 = Math.round((G.kills * 0.1 + mins * 5 + G.elitesKilled * 15 + (G.bossKilled ? 60 : 0) + (win ? (how === 'boss' ? 40 : 20) : 0) + (G.bonusMerit || 0)) * (PE('zhongshang') ? 1.2 : 1)), merit = Math.round(merit0 * DIFFS[G.diff == null ? 1 : G.diff].rw); // 军功、熟练度 × 难度倍数
   const lootHtml = G.loot.map(it => `<div class="stat"><span style="color:${RARITY[it.r].c}">【${RARITY[it.r].n}】${ITEMS[it.t].name}</span><span style="font-size:12px;text-align:right">${itemDesc(it)}</span></div>`).join('');
@@ -3671,7 +3680,7 @@ function endRun(win, how) {
 function esc(t) { return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
 let authTab = 'login';
 function showAuth(msg, ok) {
-  G = null; pauseBtn.style.display = 'none'; skillBtn.style.display = 'none';
+  G = null; pauseBtn.style.display = spdBtn.style.display = 'none'; skillBtn.style.display = 'none';
   if (authTab === 'forgot' || authTab === 'newpass') return showRecover(msg, ok);
   const reg = authTab === 'reg';
   const tab = (k, n) => `<button class="btn ${authTab === k ? '' : 'alt'}" style="margin:0;padding:8px;font-size:16px" data-act="atab" data-id="${k}">${n}</button>`;
@@ -3703,7 +3712,7 @@ function showAuth(msg, ok) {
   });
 }
 function showRecover(msg, ok) {
-  G = null; pauseBtn.style.display = 'none'; skillBtn.style.display = 'none';
+  G = null; pauseBtn.style.display = spdBtn.style.display = 'none'; skillBtn.style.display = 'none';
   const np = authTab === 'newpass';
   const note = msg ? `<div class="small" style="color:${ok ? '#2f7d4a' : '#b3261e'};font-size:14px">${esc(msg)}</div>` : '';
   ov.innerHTML = np ? `<div class="panel">${bannerHtml()}<h2>设置新密码</h2>
@@ -3747,6 +3756,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '0.94', d: '2026-12-08', zh: ['战斗中暂停键旁边加了加速键：点一下依次切换 1×、1.2×、1.5×、2×、2.5×、3×，会记住上次的选择'], en: ['Added a speed button next to Pause in battle: tap to cycle 1×, 1.2×, 1.5×, 2×, 2.5×, 3×; your choice is remembered'] },
   { v: '0.93', d: '2026-12-08', zh: ['坚甲进化改为「反震」：受到伤害再 -5%（共 -30%），被近战碰到时把这下伤害的 3 倍反弹给对方（原为铁甲：防御 +25）'], en: ['Sturdy Armor evolution is now “Recoil”: damage taken −5% more (−30% total), and melee hits bounce 3× that damage back to the attacker (was Iron Armor: DEF +25)'] },
   { v: '0.92', d: '2026-12-08', zh: ['兵法「坚甲」改为每级受到伤害 -5%（5 级共 -25%），原为每级护甲 +1'], en: ['Art “Sturdy Armor” now reduces damage taken by 5% per level (−25% at Lv5); was +1 armor per level'] },
   { v: '0.91', d: '2026-12-08', zh: ['属性加点改版：每项初始 1 点，熟练度每升一级 10 点。攻击加成 = 点数 × 点数 ÷ 10（每点最多 ×3），生命加成 = 3 × 点数 × 点数 ÷ 10（每点最多 ×9）；防御每点 0.6、暴击每点 0.15%。所有武将的旧加点已清空，按新规则补发属性点，请到营帐重新分配'], en: ['Attribute rework: each stat starts at 1 pt, +10 pts per mastery level. ATK bonus = pts × pts ÷ 10 (max ×3 per pt), HP bonus = 3 × pts × pts ÷ 10 (max ×9 per pt); DEF 0.6 and Crit 0.15% per pt. All old allocations were reset and points re-granted under the new rules; reassign them in Camp'] },
@@ -4035,7 +4045,7 @@ function adStamina(after) {
 function reviveOffer() {
   if (G.revived) return false;
   G.paused = true; G.p.hp = 0; ov.dataset.screen = 'revive';
-  pauseBtn.style.display = 'none'; skillBtn.style.display = 'none';
+  pauseBtn.style.display = spdBtn.style.display = 'none'; skillBtn.style.display = 'none';
   ov.innerHTML = `<div class="panel"><h2>兵败在即</h2><div class="sub">看一段广告，满血原地复活，并震开身边的敌人。每局只能复活 1 次。</div>
     <div class="stat"><span>坚持时间</span><span>${String(Math.floor(G.t / 60)).padStart(2, '0')}:${String(Math.floor(G.t % 60)).padStart(2, '0')}</span></div>
     <div class="stat"><span>斩敌</span><span>${G.kills}</span></div>
@@ -4046,7 +4056,7 @@ function doRevive() {
   const p = G.p; G.revived = true; p.hp = p.maxHp; p.iframes = 3; G.eshots = [];
   for (const e of G.enemies) { const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1; if (d < 260 && !e.type.boss) { e.kvx = dx / d * 900; e.kvy = dy / d * 900; } }
   G.shake = 0.4; banner('重整旗鼓', `满血复活，${3} 秒无敌`); sfx('boss');
-  ov.dataset.screen = ''; pauseBtn.style.display = 'flex'; skillBtn.style.display = 'flex'; resume();
+  ov.dataset.screen = ''; pauseBtn.style.display = spdBtn.style.display = 'flex'; skillBtn.style.display = 'flex'; resume();
 }
 function showEntry(verLine) {
   ov.dataset.screen = 'entry';
@@ -4085,7 +4095,7 @@ function showTitle() {
     authTab = 'newpass'; showRecover(); return;
   }
   if (pendingUpdate && pendingUpdate !== 'go') { const v = pendingUpdate; pendingUpdate = 'go'; updBanner(`发现新版本 v${v}，正在更新…`); location.replace(location.pathname + '?v=' + v); return; }
-  G = null; pauseBtn.style.display = 'none'; skillBtn.style.display = 'none'; ov.dataset.screen = '';
+  G = null; pauseBtn.style.display = spdBtn.style.display = 'none'; skillBtn.style.display = 'none'; ov.dataset.screen = '';
   if (CHANNEL === 'beta' && !AUTH.admin) {
     ov.innerHTML = `<div class="panel">${bannerHtml()}<div class="sub"><b style="color:#b3261e">测试版</b> v${GAME_VERSION}</div>
       <div class="sub">测试版只给管理员使用，存档和正式版分开。<br>${AUTH.user ? '这个账号不是管理员。' : '请先登录管理员账号。'}</div>
@@ -4534,7 +4544,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (G && G.state === 'play' && !G.paused && G.hitstop > 0) G.hitstop -= dt;
   else if (G && G.state === 'play' && !G.paused) {
-    let rem = dt * SPEED;
+    let rem = dt * SPEED * GSPEED;
     while (rem > 0 && G.state === 'play' && !G.paused) { const s = Math.min(rem, 0.033); update(s); rem -= s; }
   }
   pollPad(dt);

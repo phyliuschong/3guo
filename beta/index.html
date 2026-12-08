@@ -70,7 +70,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.88';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '0.89';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -1707,7 +1707,7 @@ function avatarHtml(id, size, bg, sil, fallbackCh) {
 }
 // 武将头顶血条
 function drawHeroHp(p) {
-  const sc = Math.max(0.55, (p.r + 4) / 12 * 0.66), w = 54, h = 9, x = p.x - w / 2, y = p.y - 50 * sc - 12, f = Math.max(0, Math.min(1, p.hp / p.maxHp));
+  const sc = Math.max(0.55, (p.r + 4) / 12 * 0.66), w = 54, h = 9, x = p.x - w / 2, y = p.y + p.r - (p.r + 50 * sc + 12) * (G && G.bigS || 1), f = Math.max(0, Math.min(1, p.hp / p.maxHp));
   ctx.fillStyle = '#2a2118'; ctx.fillRect(x - 1.5, y - 1.5, w + 3, h + 3);
   ctx.fillStyle = '#5a4a3a'; ctx.fillRect(x, y, w, h);
   ctx.fillStyle = f < 0.3 ? '#e0402a' : '#b3261e'; ctx.fillRect(x, y, w * f, h);
@@ -3028,7 +3028,7 @@ function update(dt) {
   if (PE('chihou')) { G.vacT = (G.vacT || 20) - dt; if (G.vacT <= 0) { G.vacT = 20; for (const gm of G.gems) if (gm.kind === 'xp') gm.mag = true; banner('千里眼', '吸取全场经验'); } }
   if (ml > 0.15) { p.fx = mx / ml; p.fy = my / ml; }
   p.iframes -= dt;
-  if (G.fdDmgT > 0) G.fdDmgT -= dt; if (G.fdInvT > 0) G.fdInvT -= dt; if (G.fzT > 0) G.fzT -= dt;
+  if (G.fdDmgT > 0) G.fdDmgT -= dt; if (G.fdInvT > 0) G.fdInvT -= dt; { const tg = G.fdInvT > 0 ? 2 : 1, b0 = G.bigS || 1; G.bigS = b0 < tg ? Math.min(tg, b0 + dt * 3) : Math.max(tg, b0 - dt * 3); } if (G.fzT > 0) G.fzT -= dt;
   p.hp = Math.min(p.maxHp, p.hp + (S.regen + p.maxHp * (0.005 * (save.talents.liang || 0) + 0.003 * (G.passives.tuntian || 0) + 0.01 * PE('tuntian'))) * dt);
   G.windT = Math.max(0, G.windT - dt); G.xlT = Math.max(0, (G.xlT || 0) - dt); G.hbT = Math.max(0, (G.hbT || 0) - dt); G.fjT = Math.max(0, (G.fjT || 0) - dt);
   G.fearT = Math.max(0, G.fearT - dt);
@@ -3225,8 +3225,17 @@ function render() {
     for (const s of w.pos) drawRattan(s.x, s.y, 14, w.a * 2.5);
   }
   // 玩家
-  if (G.fdInvT > 0) { const pu = 0.5 + 0.2 * Math.sin(G.t * 8); ctx.strokeStyle = `rgba(232,184,48,${pu})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(p.x, p.y - 8, p.r + 16, 0, Math.PI * 2); ctx.stroke(); ctx.fillStyle = 'rgba(255,220,120,0.12)'; ctx.fill(); }
-  { ctx.globalAlpha = p.iframes > 0 && !G.dash && Math.floor(G.t * 20) % 2 === 0 ? 0.45 : 1;
+  const bigS = G.bigS || 1, bigOn = bigS > 1.01;
+  if (bigOn) { // 红枣无敌：金光
+    const R = (p.r + 26) * bigS, gy = p.y - 10 * bigS, pu = 0.75 + 0.25 * Math.sin(G.t * 9);
+    ctx.save(); const gr = ctx.createRadialGradient(p.x, gy, 4, p.x, gy, R); gr.addColorStop(0, `rgba(255,226,120,${0.85 * pu})`); gr.addColorStop(0.6, `rgba(255,196,40,${0.5 * pu})`); gr.addColorStop(1, 'rgba(255,190,40,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(p.x, gy, R, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = `rgba(222,160,20,${0.85 * pu})`; ctx.lineWidth = 3.5; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6 + G.t * 1.5, r1 = R * 0.55, r2 = R * (0.8 + 0.15 * Math.sin(G.t * 7 + i)); ctx.beginPath(); ctx.moveTo(p.x + Math.cos(a) * r1, gy + Math.sin(a) * r1); ctx.lineTo(p.x + Math.cos(a) * r2, gy + Math.sin(a) * r2); ctx.stroke(); }
+    ctx.fillStyle = '#fff4c0'; for (let i = 0; i < 8; i++) { const a = i * 0.785 + G.t * 2.3, rr = R * (0.35 + 0.5 * ((G.t * 0.8 + i * 0.37) % 1)), sx = p.x + Math.cos(a) * rr, sy = gy + Math.sin(a) * rr - ((G.t * 30 + i * 11) % 20), k = 2.2 + 1.2 * Math.sin(G.t * 12 + i);
+      ctx.beginPath(); ctx.moveTo(sx, sy - k * 2); ctx.lineTo(sx + k * 0.5, sy - k * 0.5); ctx.lineTo(sx + k * 2, sy); ctx.lineTo(sx + k * 0.5, sy + k * 0.5); ctx.lineTo(sx, sy + k * 2); ctx.lineTo(sx - k * 0.5, sy + k * 0.5); ctx.lineTo(sx - k * 2, sy); ctx.lineTo(sx - k * 0.5, sy - k * 0.5); ctx.closePath(); ctx.fill(); }
+    ctx.restore(); }
+  { ctx.globalAlpha = p.iframes > 0 && !G.dash && !bigOn && Math.floor(G.t * 20) % 2 === 0 ? 0.45 : 1;
+    if (bigOn) { ctx.save(); const fy = p.y + p.r; ctx.translate(p.x, fy); ctx.scale(bigS, bigS); ctx.translate(-p.x, -fy); }
     ctx.strokeStyle = 'rgba(42,33,24,0.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + p.fx * 26, p.y + p.fy * 26); ctx.stroke();
     drawAura(p.x, p.y, Math.max(0.55, (p.r + 4) / 12 * 0.66), HERO_AURA[G.hero.id] || '#e0a020', 0);
     if (G.elT > 0) { ctx.save(); ctx.globalAlpha = 0.5 + 0.3 * Math.sin(G.t * 10); ctx.strokeStyle = '#c04020'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(p.x, p.y - 4, 34 + 3 * Math.sin(G.t * 10), 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
@@ -3240,6 +3249,7 @@ function render() {
     if (G.fjT > 0) { ctx.save(); ctx.strokeStyle = '#d4a017'; ctx.lineWidth = 2.5; for (let i = 0; i < 3; i++) { const a0 = G.t * 9 + i * 2.09; ctx.beginPath(); ctx.arc(p.x, p.y - 6, 34, a0, a0 + 0.9); ctx.stroke(); } ctx.restore(); }
     if (G.fearT > 0) { ctx.save(); ctx.strokeStyle = 'rgba(43,93,138,0.6)'; ctx.lineWidth = 3; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -G.t * 40; ctx.beginPath(); ctx.arc(p.x, p.y, 120, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
     if (!drawPerson(G.hero.id, p.x, p.y, p.r + 4, p.fx < -0.1, '#e0a020', heroAnim(p))) drawSprite(G.hero.ch, G.hero.color, p.r + 2, p.x, p.y, '#1c1712');
+    if (bigOn) { ctx.restore(); const gy2 = p.y - 6 * bigS, R2 = (p.r + 14) * bigS; ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g2 = ctx.createRadialGradient(p.x, gy2, 2, p.x, gy2, R2); const k2 = 0.35 + 0.2 * Math.sin(G.t * 12); g2.addColorStop(0, `rgba(255,210,80,${k2})`); g2.addColorStop(1, 'rgba(255,170,0,0)'); ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(p.x, gy2, R2, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
     ctx.globalAlpha = 1;
     drawHeroHp(p);
   }
@@ -3287,6 +3297,19 @@ function render() {
   }
   ctx.restore();
   if (G.stage.night) { const g2 = ctx.createRadialGradient(p.x - camx, p.y - camy, 110, p.x - camx, p.y - camy, 330); g2.addColorStop(0, 'rgba(12,14,34,0)'); g2.addColorStop(1, 'rgba(12,14,34,0.86)'); ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H); }
+  // 食物方向箭头（不在屏幕上时）：箭头 + 小食物图标
+  { let nF = 0; for (const g of G.gems) { if (g.kind !== 'food' || nF >= 6) continue;
+    const sx = g.x - camx, sy = g.y - camy, m = 14;
+    if (sx >= -m && sx <= W + m && sy >= -m && sy <= H + m) continue; nF++;
+    const cx = W / 2, cy = H / 2, dx = sx - cx, dy = sy - cy, ang = Math.atan2(dy, dx);
+    const padT = 175 + safeTop, padB = 150, padX = 34;
+    const kx = dx ? Math.abs((dx > 0 ? W - padX - cx : cx - padX) / dx) : Infinity;
+    const ky = dy ? (dy > 0 ? (H - padB - cy) / dy : (padT - cy) / dy) : Infinity;
+    const k = Math.min(kx, Math.abs(ky)), ax = cx + dx * k, ay = cy + dy * k, pulse = 1 + 0.1 * Math.sin(G.t * 6);
+    ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang); ctx.scale(pulse, pulse);
+    ctx.fillStyle = '#2f7d4a'; ctx.strokeStyle = '#fff3d6'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-7, -10); ctx.lineTo(-2, 0); ctx.lineTo(-7, 10); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
+    ctx.save(); ctx.translate(ax - Math.cos(ang) * 24, ay - Math.sin(ang) * 24); ctx.scale(0.75, 0.75); drawFood(g.food || 'hubing', 0, 0); ctx.restore(); } }
   // Boss / 目标方向箭头（不在屏幕上时）
   for (const [tgt, col] of [[G.boss, '#7a2fb0'], [G.targetE, '#b3261e'], [G.cart, '#2f8a4a']]) if (tgt && !tgt.dead) {
     const sx = tgt.x - camx, sy = tgt.y - camy, m = 10;
@@ -3716,6 +3739,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '0.89', d: '2026-12-08', zh: ['红枣无敌期间武将变大 2 倍并金光闪闪，结束后缩回原样', '屏幕外的食物会在屏幕边缘显示绿色箭头和食物小图标'], en: ['While invincible from Red Dates the hero grows to 2× size and glows gold, shrinking back afterwards', 'Off-screen food shows a green arrow with a small food icon at the screen edge'] },
   { v: '0.88', d: '2026-12-08', zh: ['食物加效果（回血 25% 不变）：炙肉 伤害×2 5 秒、红枣 无敌 5 秒、胡饼 全场敌人定身 5 秒（空中的箭照样飞）、黍饭 吸取全场经验、浊酒 士气直接加满。效果期间武将头上显示图标和剩余秒数'], en: ['Food now has extra effects (25% heal unchanged): Roast Meat 2× damage for 5s, Red Dates invincible 5s, Flatbread freezes all enemies 5s (arrows in flight still fly), Millet Rice pulls in all EXP, Rough Wine fills morale. Icons with seconds left show above the hero'] },
   { v: '0.87', d: '2026-12-08', zh: ['敌人伤害公式改为：兵种基础伤害 × (1 + 0.05 × 难度等级) + 等级加成（小兵 0.5、精英 0.75、Boss 1、远程 0.35 × 难度等级）。整体难度基本不变，强兵更痛、弱兵更轻'], en: ['Enemy damage is now unit base × (1 + 0.05 × level) + level bonus (soldier 0.5, elite 0.75, boss 1, ranged 0.35 × level). Overall difficulty about the same; strong units hit harder, weak units softer'] },
   { v: '0.86', d: '2026-12-08', zh: ['每场仍最多一件装备，但之后掉出品质更好的会替换掉原来那件', '精英招降基础几率按难度：简单 10%、正常 20%、困难 30%、梦魇 40%、不可能 50%（原本都是 50%）；章末 Boss 重打 10% 不变'], en: ['Still one gear per battle, but a better-quality drop later replaces the earlier one', 'Base elite recruit chance by difficulty: Easy 10%, Normal 20%, Hard 30%, Nightmare 40%, Impossible 50% (was 50% for all); boss replay 10% unchanged'] },

@@ -73,7 +73,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '1.00';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '1.01';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -186,6 +186,7 @@ function normalizeSave(s) {
   d.equip = Object.assign(defSave().equip, s.equip || {});
   d.unlocked = s.unlocked || {}; d.cleared = s.cleared || {}; d.clearD = s.clearD || {}; for (const k in d.cleared) if (d.cleared[k] && d.clearD[k] == null) d.clearD[k] = 1; // v0.76 旧存档的通关算「正常」 d.inv = s.inv || []; d.codex = s.codex || {};
   d.enh = Object.assign(defSave().enh, s.enh || {});
+  if (d.stGift !== 1) { d.stGift = 1; if (!(d.stamina >= ST_MAX)) { d.stamina = ST_MAX; d.staminaT = Date.now(); } } // v1.01（用户要求 2026-12-09）：所有玩家体力一次性补满
   if ((d.attrV || 0) < 6) { for (const k in d.heroes) d.heroes[k].attr = { atk: 0, hp: 0, def: 0, crit: 0 }; d.attrV = 6; } // v0.91 新属性公式：旧加点清空，按新规则补发
   try { const gone = d.inv.filter(it => !ITEMS[it.t]); if (gone.length) { for (const it of gone) { d.merit += 10 * (it.r + 1) * (it.r + 1); for (const sl in d.equip) if (d.equip[sl] === it.id) d.equip[sl] = null; } d.inv = d.inv.filter(it => ITEMS[it.t]); d.salvNote = (d.salvNote || 0) + gone.length; } } catch (e) {}
   try { for (const it of d.inv) if (it.lv) { const sl = ITEMS[it.t] && ITEMS[it.t].slot; if (sl) d.enh[sl] = Math.max(d.enh[sl], it.lv); delete it.lv; } } catch (e) {} // 旧版装备强化转到部位（ITEMS 定义后会再跑一次）
@@ -3790,6 +3791,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '1.01', d: '2026-12-09', zh: ['所有玩家的体力一次性补满（每份存档只补一次）'], en: ['One-time stamina refill for every player (once per save)'] },
   { v: '1.00', d: '2026-12-09', zh: ['胜利时敌将的不甘心台词新增 9 句推卸责任的话（共 59 句）', '营帐「重置属性点」「重置技能点」要先看完一次广告才会重置，次数不限', 'Boss 本身的攻击不再吃每分钟 +5% 的加伤（小兵、精英照旧）', '装备新增穿戴品质加成：兵刃加基础攻击、甲胄加基础生命、战靴加移速（凡/良/精/绝/神 +1/2/3/5/10%），头盔减受到伤害、宝物减冷却（1/2/3/5/8%）'], en: ['Added 9 blame-shifting lines to enemy generals’ victory-screen quotes (59 total)', 'Resetting attribute or skill points in Camp now requires watching an ad; no limit', 'Bosses’ own attacks no longer get the +5%/min damage ramp (troops and elites still do)', 'New worn bonus by rarity: weapon +base ATK, armor +base HP, boots +move speed (Common→Divine +1/2/3/5/10%); helm −damage taken, treasure −cooldown (1/2/3/5/8%)'] },
   { v: '0.99', d: '2026-12-08', zh: ['天赋「粮」每级回血改为每秒 +0.4% 生命上限（原 0.5%）', '熟练度给的可用属性点改为：第 1–5 级每级 7 点，6–10 级每级 8 点，依此类推。旧加点清空、全数退回', '敌军除了每分钟加血，伤害也每分钟 +5%'], en: ['Talent “Supplies” regen now +0.4% max HP/s per level (was 0.5%)', 'Attribute pts from mastery: Lv1–5 give 7 each, Lv6–10 give 8, and so on. Old allocations reset and refunded', 'Enemies now also gain +5% damage per minute, on top of HP growth'] },
   { v: '0.98', d: '2026-12-08', zh: ['熟练度给的可用属性点改为：第 1–5 级每级 10 点，6–10 级每级 11 点，11–15 级每级 12 点，依此类推。旧加点清空、全数退回'], en: ['Attribute pts from mastery: Lv1–5 give 10 each, Lv6–10 give 11, Lv11–15 give 12, and so on. Old allocations reset and refunded'] },

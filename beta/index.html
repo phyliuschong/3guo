@@ -73,7 +73,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '0.98';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '0.99';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -186,7 +186,7 @@ function normalizeSave(s) {
   d.equip = Object.assign(defSave().equip, s.equip || {});
   d.unlocked = s.unlocked || {}; d.cleared = s.cleared || {}; d.clearD = s.clearD || {}; for (const k in d.cleared) if (d.cleared[k] && d.clearD[k] == null) d.clearD[k] = 1; // v0.76 旧存档的通关算「正常」 d.inv = s.inv || []; d.codex = s.codex || {};
   d.enh = Object.assign(defSave().enh, s.enh || {});
-  if ((d.attrV || 0) < 5) { for (const k in d.heroes) d.heroes[k].attr = { atk: 0, hp: 0, def: 0, crit: 0 }; d.attrV = 5; } // v0.91 新属性公式：旧加点清空，按新规则补发
+  if ((d.attrV || 0) < 6) { for (const k in d.heroes) d.heroes[k].attr = { atk: 0, hp: 0, def: 0, crit: 0 }; d.attrV = 6; } // v0.91 新属性公式：旧加点清空，按新规则补发
   try { const gone = d.inv.filter(it => !ITEMS[it.t]); if (gone.length) { for (const it of gone) { d.merit += 10 * (it.r + 1) * (it.r + 1); for (const sl in d.equip) if (d.equip[sl] === it.id) d.equip[sl] = null; } d.inv = d.inv.filter(it => ITEMS[it.t]); d.salvNote = (d.salvNote || 0) + gone.length; } } catch (e) {}
   try { for (const it of d.inv) if (it.lv) { const sl = ITEMS[it.t] && ITEMS[it.t].slot; if (sl) d.enh[sl] = Math.max(d.enh[sl], it.lv); delete it.lv; } } catch (e) {} // 旧版装备强化转到部位（ITEMS 定义后会再跑一次）
   return d;
@@ -496,7 +496,7 @@ const TALENTS = [
   { id: 'jiang', name: '将', desc: l => `生命上限 +${Math.round(TEFF(l) * 10)}%` },
   { id: 'bing', name: '兵', desc: l => `伤害 +${Math.round(TEFF(l) * 6)}%` },
   { id: 'mou', name: '谋', desc: l => `经验 +${Math.round(TEFF(l) * 6)}%，每局重抽 ${Math.floor(TEFF(l))} 次` },
-  { id: 'liang', name: '粮', desc: l => `拾取范围 +${Math.round(TEFF(l) * 12)}%，每秒回血 +${(l * 0.5).toFixed(1)}% 生命上限` },
+  { id: 'liang', name: '粮', desc: l => `拾取范围 +${Math.round(TEFF(l) * 12)}%，每秒回血 +${(l * 0.4).toFixed(1)}% 生命上限` },
 ];
 // 天赋 10 级：前 3 级每级全额，第 4 级起每级效果减半、价格越来越高
 const TCOST = [60, 150, 300, 500, 800, 1200, 1700, 2300, 3000, 4000], TMAX = 10;
@@ -2055,7 +2055,7 @@ const defMul = (d, L) => { const k = 100 + 5 * (L || 0); return k / (k + Math.ma
 const ATTRS = { atk: { n: '攻击', per: 1, u: '', q: 1 }, hp: { n: '生命', per: 3, u: '', q: 1 }, def: { n: '防御', per: 0.6, u: '' }, crit: { n: '暴击', per: 0.15, u: '%' } }; // v0.91：攻击、生命按点数平方成长
 const ATTR_PER_LV = 10, CRIT_MAX = 40, ATTR_Q_CAP = 3;
 // v0.91（用户定）：每项初始 1 点，熟练度每升一级 10 点；攻击/生命每点倍数 = 点数/10（最多 ×3）
-const attrLvPts = l => 10 + Math.floor((l - 1) / 5); // v0.98（用户定）：熟练度第 1–5 级每级 10 点，6–10 级每级 11 点，依此类推
+const attrLvPts = l => 7 + Math.floor((l - 1) / 5); // v0.99（用户定）：熟练度第 1–5 级每级 7 点，6–10 级每级 8 点，依此类推
 const attrTot = lvl => { let t = 0; for (let l = 1; l <= lvl; l++) t += attrLvPts(l); return t; };
 const attrQm = x => Math.min(x / 10, ATTR_Q_CAP);
 const attrVal = (k, n) => { const A = ATTRS[k], x = n + 1; return A.q ? Math.round(A.per * x * attrQm(x)) : A.per * x; };
@@ -2283,6 +2283,7 @@ function hurtPlayer(d) {
   const p = G.p;
   if (p.iframes > 0 || G.dash || G.qjT > 0 || G.fdInvT > 0) return;
   d *= G.dmul || 1; // 难度倍数
+  d *= 1 + 0.05 * G.t / 60; // v0.99（用户定）：敌军伤害每分钟 +5%
   if (G.hero.id === 'sunjian' && T('s_ji')) d *= 0.9;
   if (G.xzT > 0) d *= T('o_tie') ? 0.25 : 0.4;
   if (G.hero.id === 'dianwei') d *= 0.85 - 0.05 * T('e_tie');
@@ -3061,7 +3062,7 @@ function update(dt) {
   if (ml > 0.15) { p.fx = mx / ml; p.fy = my / ml; }
   p.iframes -= dt;
   if (G.fdDmgT > 0) G.fdDmgT -= dt; if (G.fdInvT > 0) G.fdInvT -= dt; { const tg = G.fdInvT > 0 ? 2 : 1, b0 = G.bigS || 1; G.bigS = b0 < tg ? Math.min(tg, b0 + dt * 3) : Math.max(tg, b0 - dt * 3); } if (G.fzT > 0) G.fzT -= dt;
-  p.hp = Math.min(p.maxHp, p.hp + (S.regen + p.maxHp * (0.005 * (save.talents.liang || 0) + 0.003 * (G.passives.tuntian || 0) + 0.01 * PE('tuntian'))) * dt);
+  p.hp = Math.min(p.maxHp, p.hp + (S.regen + p.maxHp * (0.004 * (save.talents.liang || 0) + 0.003 * (G.passives.tuntian || 0) + 0.01 * PE('tuntian'))) * dt);
   G.windT = Math.max(0, G.windT - dt); G.xlT = Math.max(0, (G.xlT || 0) - dt); G.hbT = Math.max(0, (G.hbT || 0) - dt); G.fjT = Math.max(0, (G.fjT || 0) - dt);
   G.fearT = Math.max(0, G.fearT - dt);
   G.kongCd = Math.max(0, G.kongCd - dt);
@@ -3771,6 +3772,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '0.99', d: '2026-12-08', zh: ['天赋「粮」每级回血改为每秒 +0.4% 生命上限（原 0.5%）', '熟练度给的可用属性点改为：第 1–5 级每级 7 点，6–10 级每级 8 点，依此类推。旧加点清空、全数退回', '敌军除了每分钟加血，伤害也每分钟 +5%'], en: ['Talent “Supplies” regen now +0.4% max HP/s per level (was 0.5%)', 'Attribute pts from mastery: Lv1–5 give 7 each, Lv6–10 give 8, and so on. Old allocations reset and refunded', 'Enemies now also gain +5% damage per minute, on top of HP growth'] },
   { v: '0.98', d: '2026-12-08', zh: ['熟练度给的可用属性点改为：第 1–5 级每级 10 点，6–10 级每级 11 点，11–15 级每级 12 点，依此类推。旧加点清空、全数退回'], en: ['Attribute pts from mastery: Lv1–5 give 10 each, Lv6–10 give 11, Lv11–15 give 12, and so on. Old allocations reset and refunded'] },
   { v: '0.97', d: '2026-12-08', zh: ['熟练度给的可用属性点改为分档：第 1–5 级每级 5 点，6–10 级每级 6 点，依此类推（Lv1 就有 5 点）。旧加点清空、全数退回'], en: ['Attribute pts from mastery are now tiered: Lv1–5 give 5 each, Lv6–10 give 6 each, and so on (5 pts at Lv1). Old allocations reset and refunded'] },
   { v: '0.96', d: '2026-12-08', zh: ['属性加点费用分档：该项第 1–10 点每点花 1 可用属性点，11–20 点每点 2，21–30 点每点 3，依此类推。旧加点再次清空、全数退回'], en: ['Attribute cost tiers: points 1–10 of a stat cost 1 each, 11–20 cost 2, 21–30 cost 3, and so on. Old allocations reset again and fully refunded'] },
@@ -3998,7 +4000,7 @@ function showSim() {
           return `<div class="card" style="cursor:default;margin:4px 0;padding:6px 8px"><span style="flex:1"><span class="ct" style="font-size:16px">${A.n}　<b style="color:#8f1d14">${val[k]}</b></span><span class="tag">已加 ${a[k]} 点</span></span>
             <span style="display:flex;gap:3px">${bt(k, -5, '−5', a[k] > 0)}${bt(k, -1, '−1', a[k] > 0)}${bt(k, 1, '+1', free > 0 && !capK)}${bt(k, 5, '+5', free > 0 && !capK)}</span></div>`; }).join('')
         + `<div class="row" style="margin:4px 0"><button class="btn alt" style="margin:0;padding:6px 2px;font-size:14px" data-act="simA" data-id="bal">均衡加点</button><button class="btn alt" style="margin:0;padding:6px 2px;font-size:14px" data-act="simA" data-id="atkall">全加攻击</button><button class="btn alt" style="margin:0;padding:6px 2px;font-size:14px" data-act="simA" data-id="zero">全部清空</button></div>`
-        + `<div class="small" style="text-align:left;margin:2px 0 6px">护甲 ${Math.round(arm)}　受到伤害 ×${defMul(P.def, L).toFixed(2)}　每秒回血 ${(save.talents.liang * 0.5).toFixed(1)}% 生命上限<br>难度 ${L} 的黄巾力士碰一下约掉 ${hit} 血，约 ${Math.ceil(P.hp / hit)} 下倒（不算回血）</div>`; })()}
+        + `<div class="small" style="text-align:left;margin:2px 0 6px">护甲 ${Math.round(arm)}　受到伤害 ×${defMul(P.def, L).toFixed(2)}　每秒回血 ${(save.talents.liang * 0.4).toFixed(1)}% 生命上限<br>难度 ${L} 的黄巾力士碰一下约掉 ${hit} 血，约 ${Math.ceil(P.hp / hit)} 下倒（不算回血）</div>`; })()}
     <div class="small" style="margin:4px 0 0;font-size:14px;color:#2a2118;text-align:left;line-height:1.6">
       <b>预期练度</b>　熟练 Lv ${p.lv}（属性 攻 ${a.atk} / 血 ${a.hp} / 防 ${a.def} / 暴 ${a.crit} 点，技能点 ${p.lv - 1}）<br>
       天赋　将 ${p.jiang}　兵 ${p.bing}　粮 ${p.jiang}　谋 0<br>
@@ -4292,7 +4294,7 @@ function showCamp() {
       return `<div class="card" style="cursor:default;margin:4px 0;padding:8px"><span style="flex:1"><span class="ct" style="font-size:16px">${A.n}　<b style="color:#8f1d14">${PA[k]}${A.u}</b></span><span class="tag">${a[k] + 1} 点（含初始 1 点）${A.q ? `　目前每点 ×${(A.per * attrQm(a[k] + 1)).toFixed(1)}` : ''}　下一点要 ${attrStepCost(a[k] + 2)} 可用点</span>
         <div class="cd">${{ atk: '攻击加成 = 点数 × 倍数，倍数 = 点数 ÷ 10（最多 ×3），点数越多每点越值钱。所有兵器和绝技的伤害都按攻击计算', hp: '生命加成 = 3 × 点数 × 倍数，倍数 = 点数 ÷ 10（最多 ×3）', def: '每点 +0.6 防御。受到伤害 ×K/(K+防御)，K = 100 + 5×难度，难度越高防御越不顶用', crit: `每点 +0.15% 暴击率（上限 ${CRIT_MAX}%），暴击伤害 ×1.5` }[k]}</div></span>
         <span style="display:flex;gap:4px"><button class="btn" style="width:auto;margin:0;padding:6px 10px;font-size:14px" data-act="attr" data-id="${k}" data-n="1" ${free >= attrStepCost(a[k] + 2) && !cap ? '' : 'disabled'}>+1</button><button class="btn" style="width:auto;margin:0;padding:6px 10px;font-size:14px" data-act="attr" data-id="${k}" data-n="5" ${free >= attrStepCost(a[k] + 2) && !cap ? '' : 'disabled'}>+5</button><button class="btn" style="width:auto;margin:0;padding:6px 10px;font-size:14px" data-act="attr" data-id="${k}" data-n="10" ${free >= attrStepCost(a[k] + 2) && !cap ? '' : 'disabled'}>+10</button></span></div>`; }).join('');
-    body += `<div class="small" style="text-align:left;color:#8f1d14">${skillPowText(campHero, PA.atk)}<br>${atkDesc(WEAPONS[hd.weapon].desc(1), PA.atk)}</div><div class="small">数值已含天赋、装备和名将录加成。每项属性初始 1 点。熟练度第 1–5 级每级给 10 个可用属性点，6–10 级每级 11 个，依此类推。加点费用按该项点数分档：第 1–10 点每点 1、11–20 点每点 2、21–30 点每点 3，依此类推。可以免费重置。</div><button class="btn alt" data-act="attrreset">重置属性点</button>`;
+    body += `<div class="small" style="text-align:left;color:#8f1d14">${skillPowText(campHero, PA.atk)}<br>${atkDesc(WEAPONS[hd.weapon].desc(1), PA.atk)}</div><div class="small">数值已含天赋、装备和名将录加成。每项属性初始 1 点。熟练度第 1–5 级每级给 7 个可用属性点，6–10 级每级 8 个，依此类推。加点费用按该项点数分档：第 1–10 点每点 1、11–20 点每点 2、21–30 点每点 3，依此类推。可以免费重置。</div><button class="btn alt" data-act="attrreset">重置属性点</button>`;
     const h = save.heroes[campHero];
     body += `<h2 style="margin:16px 0 4px;font-size:19px">技能树　<span style="font-size:14px;color:#6b5a3a">可用技能点 <b style="color:#b3261e">${h.pts}</b></span></h2>`;
     for (const br of TECH[campHero]) {
@@ -4305,7 +4307,7 @@ function showCamp() {
           ${r < nd.max ? `<button class="btn" style="width:auto;margin:0;padding:6px 10px;font-size:14px" data-act="tech" data-id="${nd.id}" ${can ? '' : 'disabled'}>点亮</button>` : ''}</div>`;
       });
     }
-    body += `<div class="small">每局结算的军功同时计入该武将熟练度，每升一级得 1 个技能点和 10 个起的可用属性点（每 5 级多 1 个）。</div><button class="btn alt" data-act="techreset">重置技能点</button>`;
+    body += `<div class="small">每局结算的军功同时计入该武将熟练度，每升一级得 1 个技能点和 7 个起的可用属性点（每 5 级多 1 个）。</div><button class="btn alt" data-act="techreset">重置技能点</button>`;
   } else {
     body = Object.keys(SLOTS).map(sl => {
       const it = save.inv.find(x => x.id === save.equip[sl]);

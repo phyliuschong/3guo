@@ -73,7 +73,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '1.23';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '1.24';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -2231,7 +2231,7 @@ function computeStats() {
 }
 function banner(text, sub) { G.banner = { text, sub: sub || '', t: 3 }; }
 // v1.13 有限战场：每关固定形状（圆/方/横向无限/纵向无限），最后 3 分钟每分钟缩 10%，最多到 70%
-const ARENA = { circle: 1400, square: 1250, hstrip: 700, vstrip: 700 };
+const ARENA = { circle: 990, square: 880, hstrip: 495, vstrip: 495 }; // v1.24：用户要求缩小到原来的 1.2/1.7（约 71%）
 const ARENA_KINDS = ['circle', 'square', 'hstrip', 'vstrip'];
 function arenaOf(st) { if (st.arena) return st.arena; if (st.escort) return 'hstrip'; let h = 0; for (const c of st.id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return ARENA_KINDS[h % 4]; }
 const arenaStart = () => G.endless ? (G.endK || 0) * END_PHASE + END_PHASE - 60 : Math.max(0, (G.stage.len || RUN_LEN) - 180);
@@ -3957,6 +3957,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '1.24', d: '2026-12-10', zh: ['战场缩小到原来的约 71%（各形状同比例缩小）'], en: ['Battlefields are smaller: about 71% of the previous size for every shape'] },
   { v: '1.23', d: '2026-12-09', zh: ['无尽战场加难：所有人从难度 1 开始，每 10 秒难度 +1', '换阶段、难度上升时敌兵数量不再变少（按总时间算）', '每满 1 分钟来敌将，第 1–5 分钟每次 1 名，第 6–10 分钟 2 名，依此类推；Boss 仍是每 5 分钟一个', 'Boss 掉的装备等级最高 500'], en: ['Endless is harder: everyone starts at difficulty 1, +1 every 10 seconds', 'Enemy numbers no longer drop when the phase or difficulty changes', 'Generals arrive every minute: 1 at a time for minutes 1–5, 2 for minutes 6–10, and so on; a Boss still comes every 5 minutes', 'Boss gear level is capped at 500'] },
   { v: '1.22', d: '2026-12-09', zh: ['营帐新增「成就」分页：22 个成就，每个都有勋章（铜、银、金、玉四档），会累加的成就勋章中间显示数字；没达成的显示灰色和达成条件', '成就达成后永久保留；有新成就时分页上出现红点', '周榜冠军、天下无双、无尽传说由服务器统计，周榜冠军要等那一周结束才算；累计斩敌从这个版本开始记录'], en: ['New Camp tab “Achievements”: 22 achievements, each with a medal (bronze, silver, gold, jade); counting medals show a number; locked ones are grey with their condition', 'Achievements are permanent; a red dot marks new ones', 'Weekly Champion, Peerless and Endless Legend are tallied on the server after each week ends; total kills are counted from this version'] },
   { v: '1.21', d: '2026-12-09', zh: ['新模式「无尽战场」：任一副线第 10 关通关后开放，出征页「无尽」分页，一局 10 体力', '开局难度 = 最高通关难度 − 5，之后每分钟 +1，不封顶；每 10 分钟一个阶段，换一批敌兵、换地图形状和边界，阶段最后 1 分钟缩到 70%', '每 2.5 分钟来一名精英，每 5 分钟来一个 Boss，Boss 50% 掉一件主线套装件（品质同正常难度，装备等级按当时难度）', '每名武将一个周榜，比坚持时间，每周一 0:00（马来西亚时间）重置，登录才上榜；无尽战场战败不计入额外属性点的战败次数，战斗时间照算'], en: ['New mode “Endless Battlefield”: unlocks after Stage 10 of any side line, on the Endless tab, 10 stamina per run', 'Starts at your highest cleared difficulty − 5 and rises by 1 every minute without limit; every 10 minutes a new phase brings new enemies and a new map, shrinking to 70% in its last minute', 'An elite every 2.5 minutes and a Boss every 5 minutes; Bosses have a 50% chance to drop a main-line set piece', 'Weekly leaderboard per hero by survival time, resets Monday 00:00 (Malaysia time), login required; Endless defeats do not count toward bonus-point defeats, battle time does'] },

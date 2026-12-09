@@ -73,7 +73,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '1.16';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '1.17';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -3869,6 +3869,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '1.17', d: '2026-12-09', zh: ['营帐页的「出征」按钮固定在画面底部，滚到哪里都能直接点'], en: ['The Battle button on the Camp page is now pinned to the bottom, always within reach'] },
   { v: '1.16', d: '2026-12-09', zh: ['营帐首页顶部的「出征」按钮改为「营帐」，点一下跳到营帐分页；出征按钮留在页面底部'], en: ['The top “Battle” button on the Camp home page is now “Camp” and scrolls to the Camp tabs; Battle stays at the bottom'] },
   { v: '1.15', d: '2026-12-09', zh: ['装备页库房按部位分区（兵刃、头盔、甲胄、战靴、宝物），每区从强到弱排列：先比品质，再比装备等级，神品附加技能再优先', '库房上方加部位按钮，可以只看某一个部位；正在穿的那件用绿框标出'], en: ['Storage is now grouped by slot (Weapon, Helmet, Armor, Boots, Treasure), strongest first: quality, then gear level, then god-tier bonus', 'Slot buttons above Storage let you view one slot at a time; the equipped piece has a green border'] },
   { v: '1.14', d: '2026-12-09', zh: ['营帐里加属性点、点技能、穿脱装备、强化、切换武将或分页后，页面停在原来的位置，不再跳回顶部；系统页切换声音也一样'], en: ['In the Camp, adding points, learning skills, equipping, enhancing or switching heroes/tabs now keeps your scroll position instead of jumping to the top'] },
@@ -4482,8 +4483,8 @@ function showCamp() {
     ${AUTH.user || !authReady() ? '' : `<div class="stat" style="margin:0 0 6px;background:#fbebeb;border-color:#b3261e"><span style="color:#8f1d14;font-weight:700">建议注册以免进度丢失</span><button class="btn" style="width:auto;margin:0;padding:4px 10px;font-size:14px" data-act="reg">注册</button></div>`}
     ${AUTH.status ? `<div class="small">${esc(AUTH.status)}</div>` : ''}
     <h2 id="campH" style="margin:8px 0 2px">营帐</h2><div class="sub">军功：<b>${save.merit}</b></div><div class="row" style="margin-bottom:10px">${tabs}</div>${enhMsg && campTab === 'equip' ? `<div class="sub" style="color:${enhMsg.includes('失败') ? '#b3261e' : '#2f7d4a'}">${enhMsg}</div>` : ''}${body}
-    <button class="btn" data-act="select">出征</button>
-    <div class="small">出征 ${save.runs} 次 · 胜 ${save.wins} 次</div></div>`;
+    <div class="small">出征 ${save.runs} 次 · 胜 ${save.wins} 次</div>
+    <div style="position:sticky;bottom:-18px;margin:8px -16px -18px;padding:8px 16px 12px;background:#f3e9d2;border-top:2px solid #2a2118;z-index:2"><button class="btn" style="margin:0" data-act="select">出征</button></div></div>`;
   showOv();
   if (campSc != null) ov.querySelector('#campPanel').scrollTop = campSc;
 }

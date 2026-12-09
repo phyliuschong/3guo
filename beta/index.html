@@ -73,7 +73,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '1.13';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '1.14';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -3869,6 +3869,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '1.14', d: '2026-12-09', zh: ['营帐里加属性点、点技能、穿脱装备、强化、切换武将或分页后，页面停在原来的位置，不再跳回顶部；系统页切换声音也一样'], en: ['In the Camp, adding points, learning skills, equipping, enhancing or switching heroes/tabs now keeps your scroll position instead of jumping to the top'] },
   { v: '1.13', d: '2026-12-09', zh: ['战场改为有限范围：每关固定一种形状（圆形、方形、横向长条、纵向长条），护送关都是横向长条', '每关最后 3 分钟提示「战场正在缩小！」，边界每分钟缩小 10%，最多缩到原本的 70%，人和敌人会被边界推进来', '夜袭的黑暗只遮住外围，可见范围只减少 20%'], en: ['Battlefields are now bounded: each stage has a fixed shape (circle, square, horizontal strip, vertical strip); escort stages use the horizontal strip', 'In the last 3 minutes the battlefield shrinks by 10% per minute, down to 70% at most, pushing everyone inward', 'Night raids now only cut visible range by 20%'] },
   { v: '1.12', d: '2026-12-09', zh: ['每关有不重复的关卡编号 1–500：编号 = (难度 − 1) × 5 + 线别（蜀 1、魏 2、吴 3、群雄 4、主线 5）。套装的装备等级改用掉落关卡的编号，套装百分比 = 编号 ÷ 10 %，主线套装为 5%–17.5%'], en: ['Every stage now has a unique number 1–500: (Difficulty − 1) × 5 + line (Shu 1, Wei 2, Wu 3, Warlords 4, Main 5). Set gear level now uses the stage number it dropped from, and set % = number ÷ 10; Main-campaign sets are 5%–17.5%'] },
   { v: '1.11', d: '2026-12-09', zh: ['套装改为按种类和装备等级计算：每件套装记住掉落关卡的难度（装备等级），2 件加成 = 同套各件平均等级 ÷ 10 %，不同关卡掉的同套装备也能凑套', '陷阵 2 件改为受到伤害减少（等级 ÷ 20 %），西凉移速为等级 ÷ 20 %', '所有部位的穿戴品质加成改为 2/4/7/10/15%（兵刃基础攻击、甲胄基础生命、战靴移速、头盔受到伤害减少、宝物冷却缩短）'], en: ['Sets now scale with gear level: each set piece remembers the Difficulty of the stage it dropped from, and the 2-piece bonus = average level of the pieces ÷ 10 %; pieces of the same set from different stages count together', 'Assault 2-piece now reduces damage taken (level ÷ 20 %); Xiliang speed is level ÷ 20 %', 'Worn quality bonus is now 2/4/7/10/15% for every slot (Weapon base ATK, Armor base HP, Boots speed, Helmet damage reduction, Treasure cooldown)'] },
@@ -4225,7 +4226,7 @@ function showEntry(verLine) {
   showOv();
 }
 function showSys() {
-  ov.dataset.screen = 'sys';
+  const sysSc = ov.dataset.screen === 'sys' && ov.style.display !== 'none' ? (ov.querySelector('.panel') || {}).scrollTop || 0 : null; ov.dataset.screen = 'sys';
   ov.innerHTML = `<div class="panel"><h2>系统</h2>
     <div class="stat"><span>${AUTH.user ? `主公：<b translate="no">${esc(AUTH.nickname)}</b>` : '游客模式（进度只存在本机）'}</span></div>
     ${AUTH.user ? `<div class="small" style="margin:0" translate="no">${esc(AUTH.user.email || '')}</div>` : ''}
@@ -4239,7 +4240,7 @@ function showSys() {
     <div class="small" style="text-align:left">操作：手指按住屏幕任意处拖动即可移动，攻击全自动。士气满后点右下角释放绝技。电脑上可用 WASD 和空格。支持蓝牙手柄：摇杆移动，A 键绝技，Start 暂停。</div>
     <div class="small" style="margin:10px 0 0"><a href="privacy.html" target="_blank" style="color:#6b5a3a">隐私政策</a>${AUTH.user ? `<span style="margin:0 10px;color:#b8a888">|</span><a role="button" data-act="delacct" style="color:#6b5a3a;text-decoration:underline;cursor:pointer">删除账号</a>` : ''}</div>
     <button class="btn" data-act="title">返回</button></div>`;
-  showOv();
+  showOv(); if (sysSc != null) ov.querySelector('.panel').scrollTop = sysSc;
 }
 function showTitle() {
   simEnd();
@@ -4378,6 +4379,7 @@ function showSelect() {
 let campTab = 'talent', campHero = 'guan', enhMsg = '';
 function techRank(h, id) { return save.heroes[h].tech[id] || 0; }
 function showCamp() {
+  const campSc = ov.style.display !== 'none' && ov.querySelector('#campPanel') ? ov.querySelector('#campPanel').scrollTop : null; // v1.14 营帐里加点/切换后不跳回顶部
   const tabs = [['talent', '天赋'], ['tech', '武将'], ['guards', '亲兵'], ['equip', '装备'], ['codex', '名将'], ['moves', '招式']].map(([k, n]) => `<button class="btn ${campTab === k ? '' : 'alt'}" style="margin:0;padding:8px 1px;font-size:${LANG === 'en' ? 11 : 15}px;min-width:0;white-space:nowrap;overflow:hidden" data-act="ctab" data-id="${k}">${n}</button>`).join('');
   let body = '';
   if (campTab === 'talent') {
@@ -4466,7 +4468,7 @@ function showCamp() {
   }
   ov.dataset.screen = 'home';
   const navB = (act, n, main) => `<button class="btn ${main ? '' : 'alt'}" style="margin:0;padding:9px 4px;font-size:17px" data-act="${act}">${n}</button>`;
-  ov.innerHTML = `<div class="panel">${bannerHtml()}${HOME_VER}${save.salvNote ? `<div class="sub" style="color:#2f7d4a">装备整理：${save.salvNote} 件旧散件已自动分解成军功</div>` : ''}
+  ov.innerHTML = `<div class="panel" id="campPanel">${bannerHtml()}${HOME_VER}${save.salvNote ? `<div class="sub" style="color:#2f7d4a">装备整理：${save.salvNote} 件旧散件已自动分解成军功</div>` : ''}
     <div class="sub" id="stam" style="margin:0 0 4px;font-weight:700;color:#8f1d14">${staminaText()}</div>
     ${mealBtn('margin:2px 0 6px;padding:7px;font-size:15px')}${adStamBtn('margin:2px 0 6px;padding:7px;font-size:15px')}
     <div class="row" style="gap:6px;margin:4px 0 8px">${navB('select', '出征', true)}${navB('sys', '系统' + (FB_UNREAD ? ' <b style="color:#b3261e">●</b>' : ''))}${AUTH.admin ? navB('admin', '管理员') : ''}</div>
@@ -4478,6 +4480,7 @@ function showCamp() {
     <button class="btn" data-act="select">出征</button>
     <div class="small">出征 ${save.runs} 次 · 胜 ${save.wins} 次</div></div>`;
   showOv();
+  if (campSc != null) ov.querySelector('#campPanel').scrollTop = campSc;
 }
 ov.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;

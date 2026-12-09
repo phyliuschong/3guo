@@ -73,7 +73,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '1.11';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '1.12';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -748,8 +748,11 @@ const SETS = {
 };
 // v1.11（用户定）：套装按种类和装备等级 —— 每件套装记掉落关难度 L，2 件加成 X = 同种类各件平均 L ÷ 10 %
 const SET_NAME = { cd: '冷却', speed: '移速', dmg: '伤害', area: '范围', dred: '受到伤害', hp: '生命', morale: '士气获取' };
-function setBaseL(k) { let lo = 0; for (const st of Object.values(STAGES)) if (st.line === 'main' && st.set === k && (!lo || (st.lv || 10) < lo)) lo = st.lv || 10; return lo || 10; }
-const itemL = it => it.L || (ITEMS[it.t] && ITEMS[it.t].set ? setBaseL(ITEMS[it.t].set) : 0);
+// v1.12（用户定）：不重复的关卡编号 = (难度 − 1) × 5 + 线别（蜀 1、魏 2、吴 3、群雄 4、主线 5），只用于装备等级；敌人强度仍按难度
+const LINE_NO = { shu: 1, wei: 2, wu: 3, qun: 4, main: 5 };
+const stageNo = st => ((st.lv || 10) - 1) * 5 + (LINE_NO[st.line] || 5);
+function setBaseL(k) { let lo = 0; for (const st of Object.values(STAGES)) if (st.line === 'main' && st.set === k && (!lo || stageNo(st) < lo)) lo = stageNo(st); return lo || 50; }
+const itemL = it => it.N || (ITEMS[it.t] && ITEMS[it.t].set ? setBaseL(ITEMS[it.t].set) : 0);
 function setPct(k, sv) { sv = sv || save; let n = 0, t = 0; for (const sl in sv.equip) { const it = sv.inv.find(x => x.id === sv.equip[sl]); if (it && ITEMS[it.t].set === k) { n++; t += itemL(it); } } return n ? t / n / 1000 : 0; } // 小数：0.05 = 5%
 function setD2(k, x) { const [st, f] = SETS[k].pk, v = x * Math.abs(f) * 100, neg = st === 'cd' || st === 'dred'; return `${SET_NAME[st]} ${neg ? '−' : '+'}${+v.toFixed(2)}%`; }
 function equippedSets() {
@@ -2321,7 +2324,7 @@ function dropLoot(e) {
   it.r = df === 0 ? Math.min(it.r, 1) : df === 1 ? Math.min(it.r, 2) : df === 2 ? Math.min(3, Math.max(it.r, 1)) : df === 3 ? (Math.random() < 0.35 ? GOD_R : 3) : (Math.random() < 0.65 ? GOD_R : 3); godRoll(it);
   // v0.85 每场最多一件装备；v0.86 已有一件时，品质更好的替换掉旧的，否则不掉
   // v1.09（用户定）：精英、Boss 各最多一件（分开算），同来源品质更好的替换旧的
-  it.L = G.stage.lv || G.L || 10; it.src = e.type.boss ? 'b' : 'e'; const hi = G.loot.findIndex(x => x.src === it.src), had = G.loot[hi]; if (had && it.r <= had.r) return; if (had) G.loot[hi] = it; else G.loot.push(it);
+  it.N = stageNo(G.stage); it.src = e.type.boss ? 'b' : 'e'; const hi = G.loot.findIndex(x => x.src === it.src), had = G.loot[hi]; if (had && it.r <= had.r) return; if (had) G.loot[hi] = it; else G.loot.push(it);
   const R = RARITY[it.r];
   addText(e.x, e.y - e.r - 20, `${had ? '换成更好的' : '掉落'}【${R.n}】${ITEMS[it.t].name}`, R.c); sfx('loot');
   G.fx.push({ k: 'ring', x: e.x, y: e.y, r: 0, R: 70, t: 0.6, T: 0.6, c: R.c });
@@ -3841,6 +3844,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '1.12', d: '2026-12-09', zh: ['每关有不重复的关卡编号 1–500：编号 = (难度 − 1) × 5 + 线别（蜀 1、魏 2、吴 3、群雄 4、主线 5）。套装的装备等级改用掉落关卡的编号，套装百分比 = 编号 ÷ 10 %，主线套装为 5%–17.5%'], en: ['Every stage now has a unique number 1–500: (Difficulty − 1) × 5 + line (Shu 1, Wei 2, Wu 3, Warlords 4, Main 5). Set gear level now uses the stage number it dropped from, and set % = number ÷ 10; Main-campaign sets are 5%–17.5%'] },
   { v: '1.11', d: '2026-12-09', zh: ['套装改为按种类和装备等级计算：每件套装记住掉落关卡的难度（装备等级），2 件加成 = 同套各件平均等级 ÷ 10 %，不同关卡掉的同套装备也能凑套', '陷阵 2 件改为受到伤害减少（等级 ÷ 20 %），西凉移速为等级 ÷ 20 %', '所有部位的穿戴品质加成改为 2/4/7/10/15%（兵刃基础攻击、甲胄基础生命、战靴移速、头盔受到伤害减少、宝物冷却缩短）'], en: ['Sets now scale with gear level: each set piece remembers the Difficulty of the stage it dropped from, and the 2-piece bonus = average level of the pieces ÷ 10 %; pieces of the same set from different stages count together', 'Assault 2-piece now reduces damage taken (level ÷ 20 %); Xiliang speed is level ÷ 20 %', 'Worn quality bonus is now 2/4/7/10/15% for every slot (Weapon base ATK, Armor base HP, Boots speed, Helmet damage reduction, Treasure cooldown)'] },
   { v: '1.10', d: '2026-12-09', zh: ['防御每点 +1（原 0.6），难度对防御的削弱减轻：K = 100 + 3×难度（原 5×）', '关卡时长统一：小关 5 分钟、精英关 8 分钟、章末大关和主线 10 分钟，刷兵、事件和斩敌数按比例调整（温酒斩华雄仍是 3 分钟）', '出战武将获得的熟练度经验，其他已解锁武将各分到 20%，结算页会显示'], en: ['DEF is now +1 per point (was 0.6), and difficulty weakens DEF less: K = 100 + 3 × Difficulty (was 5×)', 'Stage lengths unified: normal 5 min, elite 8 min, chapter finales and Main battles 10 min; waves, events and kill goals scaled to match (Hua Xiong stays at 3 min)', 'Every other unlocked hero gets 20% of the mastery EXP your fighting hero earns; the result screen shows how much'] },
   { v: '1.09', d: '2026-12-09', zh: ['午餐/晚餐福利和看广告次数改按服务器时间计算，改手机时间无效', '看广告领的体力可以超过上限', '修炼每项最多 50 级', '暴击每点 0.3%（原 0.15%）', '小兵血量每分钟 +30%（原 45%），敌军伤害每分钟 +8%（原 5%）', '远程兵的箭伤害 ×1.2', '精英和 Boss 各自最多掉一件装备', '胡饼对 Boss 不再定身，改为减速 50%', '游客在营帐首页会看到注册提醒'], en: ['Meal rewards and daily ad limits now follow server time; changing the phone clock no longer works', 'Stamina from ads can exceed the cap', 'Each Training node is capped at Lv 50', 'Crit is now 0.3% per point (was 0.15%)', 'Minion HP grows 30% per minute (was 45%); enemy DMG grows 8% per minute (was 5%)', 'Ranged troops deal 1.2x arrow DMG', 'Elites and Bosses can each drop one piece of gear per battle', 'Flatbread no longer freezes Bosses; it slows them by 50% instead', 'Guests see a sign-up reminder on the Camp home screen'] },
@@ -4014,7 +4018,7 @@ function simSave(L, setK, relicT) {
   for (const st of Object.values(STAGES)) if ((st.lv || 10) <= L) s.cleared[st.id] = true;
   // 名将录：蜀线难度 ≤ L 的精英和 Boss 各击败 3 次（约每 10 难度集齐一章）
   for (const g of codexGroups()) if (g.key.startsWith('shu')) for (const st of lineStages('shu')) if (st.no <= L && Math.ceil(st.no / 10) === +g.key.slice(3)) for (const id of g.ids) s.codex[id] = 3;
-  const put = (t, r) => { const it = { id: s.nextId++, t, r, L: ITEMS[t].set ? setBaseL(ITEMS[t].set) : undefined }; s.inv.push(it); s.equip[ITEMS[t].slot] = it.id; };
+  const put = (t, r) => { const it = { id: s.nextId++, t, r, N: ITEMS[t].set ? setBaseL(ITEMS[t].set) : undefined }; s.inv.push(it); s.equip[ITEMS[t].slot] = it.id; };
   const qO = SIM && SIM.q != null && SIM.q !== 'auto' ? +SIM.q : null; // v0.83 模拟器可指定品质（含神品，附加技能随机）
   const put2 = (t, r) => { put(t, r); godRoll(s.inv[s.inv.length - 1]); };
   if (setK && (p.sets[setK] != null || qO != null)) for (const sl of ['weapon', 'helm', 'armor', 'boots']) { const t = Object.keys(ITEMS).find(x => ITEMS[x].set === setK && ITEMS[x].slot === sl); if (t) put2(t, qO ?? p.sets[setK]); }

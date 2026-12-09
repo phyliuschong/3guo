@@ -73,7 +73,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '1.14';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '1.15';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -3869,6 +3869,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '1.15', d: '2026-12-09', zh: ['装备页库房按部位分区（兵刃、头盔、甲胄、战靴、宝物），每区从强到弱排列：先比品质，再比装备等级，神品附加技能再优先', '库房上方加部位按钮，可以只看某一个部位；正在穿的那件用绿框标出'], en: ['Storage is now grouped by slot (Weapon, Helmet, Armor, Boots, Treasure), strongest first: quality, then gear level, then god-tier bonus', 'Slot buttons above Storage let you view one slot at a time; the equipped piece has a green border'] },
   { v: '1.14', d: '2026-12-09', zh: ['营帐里加属性点、点技能、穿脱装备、强化、切换武将或分页后，页面停在原来的位置，不再跳回顶部；系统页切换声音也一样'], en: ['In the Camp, adding points, learning skills, equipping, enhancing or switching heroes/tabs now keeps your scroll position instead of jumping to the top'] },
   { v: '1.13', d: '2026-12-09', zh: ['战场改为有限范围：每关固定一种形状（圆形、方形、横向长条、纵向长条），护送关都是横向长条', '每关最后 3 分钟提示「战场正在缩小！」，边界每分钟缩小 10%，最多缩到原本的 70%，人和敌人会被边界推进来', '夜袭的黑暗只遮住外围，可见范围只减少 20%'], en: ['Battlefields are now bounded: each stage has a fixed shape (circle, square, horizontal strip, vertical strip); escort stages use the horizontal strip', 'In the last 3 minutes the battlefield shrinks by 10% per minute, down to 70% at most, pushing everyone inward', 'Night raids now only cut visible range by 20%'] },
   { v: '1.12', d: '2026-12-09', zh: ['每关有不重复的关卡编号 1–500：编号 = (难度 − 1) × 5 + 线别（蜀 1、魏 2、吴 3、群雄 4、主线 5）。套装的装备等级改用掉落关卡的编号，套装百分比 = 编号 ÷ 10 %，主线套装为 5%–17.5%'], en: ['Every stage now has a unique number 1–500: (Difficulty − 1) × 5 + line (Shu 1, Wei 2, Wu 3, Warlords 4, Main 5). Set gear level now uses the stage number it dropped from, and set % = number ÷ 10; Main-campaign sets are 5%–17.5%'] },
@@ -4376,7 +4377,7 @@ function showSelect() {
   else if (keep) pn.scrollTop = Math.max(0, sl.offsetTop - 120);
   else pn.scrollTop = Math.max(0, sl.offsetTop - 110);
 }
-let campTab = 'talent', campHero = 'guan', enhMsg = '';
+let campTab = 'talent', campHero = 'guan', enhMsg = '', invSlot = 'all';
 function techRank(h, id) { return save.heroes[h].tech[id] || 0; }
 function showCamp() {
   const campSc = ov.style.display !== 'none' && ov.querySelector('#campPanel') ? ov.querySelector('#campPanel').scrollTop : null; // v1.14 营帐里加点/切换后不跳回顶部
@@ -4458,13 +4459,16 @@ function showCamp() {
     body += `<div class="small" style="text-align:left">强化跟着部位走，换装备不会丢。+1~+5 必成，+6、+9、+12 是保底级，失败会掉回保底级。套装所在部位都到 +5/+10/+15 时，套装效果 ×1.5/×2/×2.5。</div>`;
     body += Object.keys(SETS).filter(k => sc[k]).map(k => { const S0 = SETS[k], n = sc[k], tr = setTier(k);
       return `<div class="small" style="margin:6px 0 0;text-align:left"><b>${S0.name}套 ${n}/4</b>${tr ? ` <span style="color:#b3261e">强化 ×${1 + 0.5 * tr}</span>` : ''}　<span style="color:${n >= 2 ? '#2f7d4a' : '#9a8a6a'}">2 件：${setD2(k, setPct(k) * (1 + 0.5 * tr))}（平均等级 ${Math.round(setPct(k) * 1000)}）</span>　<span style="color:${n >= 4 ? '#2f7d4a' : '#9a8a6a'}">4 件：${S0.d4}</span></div>`; }).join('');
-    const list = save.inv.slice().sort((a, b) => b.r - a.r);
+    const itPow = it => RARITY[it.r].m * 1e4 + itemL(it) + (it.r >= GOD_R && GOD_EX[it.ex] ? 0.5 : 0); // v1.15 从强到弱：品质 > 装备等级 > 神品附加
+    const list = save.inv.slice().sort((a, b) => itPow(b) - itPow(a) || b.id - a.id);
     body += `<div class="sub" style="margin:12px 0 4px">库房（${save.inv.length}/40）</div>`;
-    body += list.length ? list.map(it => {
+    if (list.length) body += `<div class="row" style="gap:4px;flex-wrap:wrap;margin:0 0 4px">${['all', ...Object.keys(SLOTS)].map(sl => { const n = sl === 'all' ? list.length : list.filter(x => ITEMS[x.t].slot === sl).length; return `<button class="btn ${invSlot === sl ? '' : 'alt'}" style="width:auto;flex:1;margin:0;padding:5px 4px;font-size:13px;white-space:nowrap" data-act="invslot" data-id="${sl}">${sl === 'all' ? '全部' : SLOTS[sl]} ${n}</button>`; }).join('')}</div>`;
+    const card = it => {
       const on = save.equip[ITEMS[it.t].slot] === it.id, R = RARITY[it.r];
-      return `<div class="card" style="cursor:default;margin:4px 0;padding:8px"><span class="icon" style="width:38px;height:38px;border:2px solid ${R.c};background:none;padding:0;overflow:hidden">${iconImg('s_' + ITEMS[it.t].slot, false, 34)}</span><span style="flex:1"><span class="ct" style="font-size:15px;color:${R.c}">【${R.n}】${ITEMS[it.t].name}</span><span class="tag">${SLOTS[ITEMS[it.t].slot]}</span><div class="cd">${itemDesc(it)}</div></span>
+      return `<div class="card" style="cursor:default;margin:4px 0;padding:8px${on ? ';border:3px solid #2f7d4a' : ''}"><span class="icon" style="width:38px;height:38px;border:2px solid ${R.c};background:none;padding:0;overflow:hidden">${iconImg('s_' + ITEMS[it.t].slot, false, 34)}</span><span style="flex:1"><span class="ct" style="font-size:15px;color:${R.c}">【${R.n}】${ITEMS[it.t].name}</span><span class="tag">${SLOTS[ITEMS[it.t].slot]}</span><div class="cd">${itemDesc(it)}</div></span>
         <span style="display:flex;flex-direction:column;gap:4px">${(() => { const u = upgGroup(it); return it.r < RARITY.length - 1 && u.rep === it && u.g.length >= 3 ? `<button class="btn" style="width:auto;margin:0;padding:5px 8px;font-size:13px;background:${RARITY[it.r + 1].c}" data-act="upq" data-id="${it.id}">升${RARITY[it.r + 1].n}（3合1）</button>` : ''; })()}${on ? `<button class="btn alt" style="width:auto;margin:0;padding:5px 8px;font-size:13px" data-act="unequip" data-id="${it.id}">卸下</button>` : `<button class="btn" style="width:auto;margin:0;padding:5px 8px;font-size:13px" data-act="equip" data-id="${it.id}">穿戴</button><button class="btn alt" style="width:auto;margin:0;padding:5px 8px;font-size:13px" data-act="salvage" data-id="${it.id}">分解 +${salvageValue(it)}</button>`}</span></div>`;
-    }).join('') : '<div class="small">还没有装备。主线战役的精英和 Boss 掉本场的套装件（兵刃、头盔、甲胄、战靴），副线每章的章末 Boss 掉一件宝物。</div>';
+    };
+    body += list.length ? Object.keys(SLOTS).filter(sl => invSlot === 'all' || sl === invSlot).map(sl => { const g = list.filter(x => ITEMS[x.t].slot === sl); return g.length ? `<div class="ct" style="margin:10px 0 2px;text-align:left">${SLOTS[sl]}（${g.length}）</div>` + g.map(card).join('') : ''; }).join('') : '<div class="small">还没有装备。主线战役的精英和 Boss 掉本场的套装件（兵刃、头盔、甲胄、战靴），副线每章的章末 Boss 掉一件宝物。</div>';
   }
   ov.dataset.screen = 'home';
   const navB = (act, n, main) => `<button class="btn ${main ? '' : 'alt'}" style="margin:0;padding:9px 4px;font-size:17px" data-act="${act}">${n}</button>`;
@@ -4539,6 +4543,7 @@ ov.addEventListener('click', e => {
   else if (act === 'logout') { b.disabled = true; signOut().then(showTitle); }
   else if (act === 'talent') { const id = b.dataset.id, l = save.talents[id]; if (l < TMAX && save.merit >= TCOST[l]) { save.merit -= TCOST[l]; save.talents[id]++; store(); } showCamp(); }
   else if (act === 'card') { applyCard(G.cards[+b.dataset.i]); afterChoice(); }
+  else if (act === 'invslot') { invSlot = b.dataset.id; showCamp(); }
   else if (act === 'ctab') { enhMsg = ''; campTab = b.dataset.id; showCamp(); }
   else if (act === 'chero') { campHero = b.dataset.id; showCamp(); }
   else if (act === 'tech') { const h = save.heroes[campHero], id = b.dataset.id; if (h.pts > 0 && (!id.startsWith('xz_') || (techFull(campHero) && (h.tech[id] || 0) < XIU_MAX))) { h.tech[id] = (h.tech[id] || 0) + 1; h.pts--; store(); } showCamp(); }

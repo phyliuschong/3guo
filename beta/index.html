@@ -73,7 +73,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '1.28';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '1.29';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -4165,6 +4165,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '1.29', d: '2026-12-14', zh: ['魏、吴、群雄第 4 章（第 31–40 关）：魏「白门楼」、吴「平定江东」、群雄「辕门射戟」', '新武将张辽（月牙戟、八百破阵）、周瑜（周郎琴、火攻）、袁术（仲家金印、僭号称帝）', '新宝物泗水令、江东舆图、辕门画戟；新敌将臧霸、魏续、陈瑀、刘勋、黄射、张勋、桥蕤，新兵种仲家骑兵'], en: ['Wei, Wu and Warlords chapter 4 (stages 31-40)', 'New heroes Zhang Liao (Crescent Halberd), Zhou Yu (Zhou Lang Zither) and Yuan Shu (Zhong Seal)', 'New relics, new elite generals and Zhong Cavalry'] },
   { v: '1.28', d: '2026-12-10', zh: ['无尽战场：第 1 次来 Boss 1 名、第 2 次 2 名、第 3 次 3 名，以此类推（每 5 分钟一次）', '虎豹骑冲阵冷却改为缩短 30%', '雷鼓不再击退，改为定身 0.1 秒'], en: ['Endless: Boss wave 1 has 1 Boss, wave 2 has 2, wave 3 has 3 and so on (every 5 minutes)', 'Tiger Leopard Cavalry charge cooldown is now 30% shorter', 'Thunder Drum no longer knocks back; it freezes enemies for 0.1s'] },
   { v: '1.27', d: '2026-12-10', zh: ['无尽战场：每 5 分钟来的 Boss 每满 10 分钟多 1 名（第 10 分钟 2 名、第 20 分钟 3 名），同一批不重复', '桃园结义：关羽、张飞和亲兵一样大，各自挥刀、突刺出手', '吃红枣无敌时角色只变大到 1.5 倍', '战鼓不再击退，改为让敌人定身 0.1 秒；雷鼓眩晕改为 0.1 秒', '虎豹骑冲阵冷却再缩短 30%（共缩短 58%）'], en: ['Endless: the Bosses every 5 minutes gain one more every 10 minutes (2 at minute 10, 3 at minute 20), never duplicated', 'Peach Garden Oath: Guan Yu and Zhang Fei are now guard-sized and actually swing and thrust', 'Invincibility from Jujube now makes you only 1.5× bigger', 'War Drum no longer knocks back; it freezes enemies for 0.1s. Thunder Drum stun is now 0.1s', 'Tiger Leopard Cavalry charge cooldown cut by another 30% (58% total)'] },
   { v: '1.26', d: '2026-12-10', zh: ['「辕门射戟」英文名改为 Halberd Shooting'], en: ['"辕门射戟" is now called Halberd Shooting in English'] },

@@ -73,7 +73,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const qs = new URLSearchParams(location.search);
-const GAME_VERSION = '1.32';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
+const GAME_VERSION = '1.33';      // 开发版本号：每次更新都加（测试版 /beta/ 用）
 const RELEASE_VERSION = '0.9';        // 正式版本号：只有「发布」时才改（如 '1.0'），同时在 RELEASES 加版本说明
 // 发布渠道：网址含 /beta/ 是测试版（只给管理员，存档和正式版分开），否则是正式版
 const CHANNEL = /\/beta\//.test(location.pathname) ? 'beta' : 'release';
@@ -4539,11 +4539,16 @@ function resume() { hideOv(); G.paused = false; last = performance.now(); }
 function offerRecruit(id) { (G.recruitQ = G.recruitQ || []).push(id); if (!G.paused) showRecruit(); }
 function showRecruit() {
   const id = G.recruitQ.shift(), d = FOLLOWERS[id];
-  G.paused = true;
   const cap = G.followerCap;
   const chance = Math.min(1, DIFFS[G.diff == null ? 1 : G.diff].rc * (G.strats.includes('quanxiang') ? 2 : 1) + 0.15 * T('g_zhao'));
   let html;
-  if (G.followers.length >= cap) { const ok = Math.random() < chance, was = ok ? addGuard(id) : 0; if (ok) store();
+  if (G.followers.length >= cap && Math.random() >= chance) {
+    if (G.fx.length < 400) G.fx.push({ k: 'txt', x: G.p.x, y: G.p.y - 60, s: LANG === 'en' ? tr(d.name) + ' slipped away in the chaos' : tr(d.name) + tr('趁乱逃走了'), c: '#e0a030', t: 1.6, sz: 16 });
+    if (G.paused) afterRecruit(); else if (G.recruitQ.length) showRecruit();
+    return;
+  }
+  G.paused = true;
+  if (G.followers.length >= cap) { const ok = true, was = addGuard(id); store();
     html = ok ? `<h2>${d.name}愿降！</h2><div class="sub">本局亲兵已满（上限 ${cap}），${d.name}${was ? (was >= GUARD_STAR_MAX ? '已是三星亲兵' : '在名册里升星') : '记入亲兵名册'}，下次出征可带上阵。</div><button class="btn" data-act="recruitNo">继续作战</button>`
       : `<h2>${d.name}败走</h2><div class="sub">亲兵已满（上限 ${cap}），${d.name}趁乱逃走了。</div><button class="btn" data-act="recruitNo">继续作战</button>`; }
   else if (Math.random() < chance) {
@@ -4821,6 +4826,7 @@ function showRecover(msg, ok) {
 // ---------- 版本更新说明 ----------
 // 每次发新版在最前面加一项：zh 用简体（繁体自动转换），en 写英文
 const CHANGELOG = [
+  { v: '1.33', d: '2026-12-18', zh: ['亲兵已满时敌将逃走不再弹窗，改为头顶飘字'], en: ['When guards are full, an escaping enemy general no longer opens a popup; a floating message shows instead'] },
   { v: '1.32', d: '2026-12-18', zh: ['主线第 11–20 场：赤壁、南郡、潼关、合肥逍遥津、濡须口、定军山、汉水、樊城、麦城、夷陵，每场有专属战场事件', '新套装赤焰、江东、威震、神射、龙胆、武圣', '新敌将曹洪、牛金、庞德、韩遂、夏侯尚、徐晃、王平、董衡、董超、潘璋、朱然、韩当；新兵种八百死士、吴军步卒、吴军弓手'], en: ['Main Campaign battles 11–20: Red Cliffs, Nanjun, Tong Pass, Xiaoyao Ford, Ruxu, Mount Dingjun, Han River, Fancheng, Maicheng, Yiling — each with its own battlefield event', 'New sets: Crimson Flame, Jiangdong, Awe, Divine Archer, Dragon Courage, Martial Saint', 'New foes Cao Hong, Niu Jin, Pang De, Han Sui, Xiahou Shang, Xu Huang, Wang Ping, Dong Heng, Dong Chao, Pan Zhang, Zhu Ran, Han Dang; new troops Eight Hundred Daredevils, Wu Infantry, Wu Archers'] },
   { v: '1.31', d: '2026-12-14', zh: ['魏、吴、群雄第 6 章（第 51–60 关）：魏「北征乌桓」、吴「赤壁鏖兵」、群雄「河北霸主」，四条线都到 60 关', '新武将郭嘉（奇谋、遗计）、鲁肃（盟旗、榻上策）、袁绍（先登强弩、土山箭楼）', '新宝物卢龙导图、鲁家米囷、大戟方阵；新敌将袁谭、苏仆延、楼班、袁尚、张允、文聘、于禁、乐进；新 Boss 蹋顿、曹操楼船、官渡曹操'], en: ['Wei, Wu and Warlords Chapter 6 (Stages 51–60): Wei “Wuhuan Expedition”, Wu “Battle of Red Cliffs”, Warlords “Lord of Hebei” — all four lines now reach 60', 'New heroes Guo Jia (Cunning Stratagem, Posthumous Plan), Lu Su (Alliance Banner, Couch-side Counsel), Yuan Shao (Vanguard Crossbows, Earthen Arrow Towers)', 'New treasures Lulong Pass Map, Lu Family Granary, Halberd Phalanx; new foes Yuan Tan, Supuyan, Louban, Yuan Shang, Zhang Yun, Wen Pin, Yu Jin, Yue Jin; new bosses Tadun, Cao Cao\'s Tower Ship, Cao Cao at Guandu'] },
   { v: '1.30', d: '2026-12-14', zh: ['魏、吴、群雄第 5 章（第 41–50 关）：魏「官渡之战」、吴「江夏复仇」、群雄「界桥之战」', '新武将徐晃（开山斧、烧粮车）、甘宁（锦帆飞刀、百骑劫营）、公孙瓒（骑射、白马义从）', '新宝物霹雳车、蒙冲斗舰、白马义从；新敌将韩猛、高览、邓龙、陈就、苏飞、周昂、崔巨业、麴义，新兵种江夏水军'], en: ['Wei, Wu and Warlords chapter 5 (stages 41-50)', 'New heroes Xu Huang (Mountain-Splitting Axe), Gan Ning (Brocade Sail Knife) and Gongsun Zan (Horseback Archery)', 'New relics, new elite generals and Jiangxia Marines'] },
